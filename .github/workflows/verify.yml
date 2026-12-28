@@ -36,6 +36,11 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: node scripts/parcel-affected.ts
+      - id: board
+        name: Check Agent Board and transitive workspace changes
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/board-affected.ts
       - run: pnpm verify:workspace
       - id: tested
         name: Pin Parcel input
@@ -47,6 +52,10 @@ jobs:
       - name: Verify Parcel in Miniflare and Chromium
         if: steps.parcel.outputs.affected == 'true'
         run: pnpm --filter @personal/parcel-tracker verify:built
+
+      - name: Verify Agent Board in Miniflare with synthetic WebAuthn and OAuth
+        if: steps.board.outputs.affected == 'true'
+        run: pnpm --filter @personal/agent-board verify:built
 
       - name: Check tested bytes
         if: steps.parcel.outputs.affected == 'true'

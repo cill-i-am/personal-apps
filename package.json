@@ -3,13 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsrs --project tsconfig.json --noEmit",
+    "check": "tsrs --project tsconfig.json --noEmit && pnpm --filter @personal/agent-board check",
     "lint": "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsrs-lint oxlint --type-aware --deny-warnings --report-unused-disable-directives .",
     "format:check": "oxfmt --check .",
     "boundaries": "node scripts/check-boundaries.ts",
-    "test": "vitest run --exclude \"apps/parcel-tracker/*.test.mjs\" --exclude \"apps/parcel-tracker/ci/*.test.mjs\"",
-    "verify": "pnpm verify:workspace && pnpm --filter @personal/parcel-tracker verify:built",
-    "verify:workspace": "pnpm --filter @personal/parcel-tracker build && pnpm check && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test"
+    "test": "vitest run --exclude \"apps/parcel-tracker/*.test.mjs\" --exclude \"apps/parcel-tracker/ci/*.test.mjs\" --exclude \"apps/agent-board/test/node/*.test.ts\" --exclude \"apps/agent-board/test/*.test.ts\"",
+    "verify": "pnpm verify:workspace && pnpm --filter @personal/parcel-tracker verify:built && pnpm --filter @personal/agent-board verify:built",
+    "verify:workspace": "pnpm --filter @personal/parcel-tracker build && pnpm --filter @personal/agent-board build && pnpm check && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test"
   },
   "devDependencies": {
     "@interfere/landmines": "0.1.1",

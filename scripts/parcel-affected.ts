@@ -25,9 +25,9 @@ export const workspacePaths = (selection: string) => {
     return path.relative(process.cwd(), unit.path).split(path.sep).join("/");
   });
 };
-export const affectsParcel = (files: string[], units: string[]) => {
-  if (!units.includes(parcel)) {
-    throw new Error("Missing Parcel workspace");
+export const affectsWorkspace = (files: string[], units: string[], app: string) => {
+  if (!units.includes(app)) {
+    throw new Error(`Missing ${app} workspace`);
   }
   return files.some(
     (file) =>
@@ -35,7 +35,9 @@ export const affectsParcel = (files: string[], units: string[]) => {
       units.some((unit) => file === unit || file.startsWith(`${unit}/`)),
   );
 };
-export const parcelChanged = (base: string | undefined) => {
+export const affectsParcel = (files: string[], units: string[]) =>
+  affectsWorkspace(files, units, parcel);
+export const workspaceChanged = (base: string | undefined, selection: string, app: string) => {
   if (base === undefined || !/^[a-f0-9]{40}$/u.test(base) || /^0+$/u.test(base)) {
     return true;
   }
@@ -46,8 +48,10 @@ export const parcelChanged = (base: string | undefined) => {
   )
     .split("\0")
     .filter(Boolean);
-  return affectsParcel(files, workspacePaths("@personal/parcel-tracker..."));
+  return affectsWorkspace(files, workspacePaths(selection), app);
 };
+export const parcelChanged = (base: string | undefined) =>
+  workspaceChanged(base, "@personal/parcel-tracker...", parcel);
 const [, entry] = process.argv;
 if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
   const output = process.env.GITHUB_OUTPUT;
