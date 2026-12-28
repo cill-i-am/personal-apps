@@ -1,0 +1,10 @@
+{
+  "name": "parcel-tracker-preview",
+  "main": "dist/worker.js",
+  "no_bundle": true,
+  "compatibility_date": "2026-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "triggers": { "crons": ["0 */3 * * *"] },
+}

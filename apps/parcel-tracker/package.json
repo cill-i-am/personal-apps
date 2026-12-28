@@ -1,0 +1,39 @@
+{
+  "name": "@personal/parcel-tracker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsrs -p . && tsrs -p ui",
+    "test": "node --test --test-concurrency=2 *.test.mjs ci/*.test.mjs",
+    "verify": "pnpm build && pnpm verify:built",
+    "verify:built": "pnpm check && pnpm test && node smoke.mjs && node phone.mjs",
+    "release:preview": "node alchemy.run.mjs"
+  },
+  "dependencies": {
+    "@better-auth/mcp": "1.7.32",
+    "@better-auth/passkey": "1.7.32",
+    "@cloudflare/workers-types": "5.20261223.1",
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@7bff56b",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/ext-apps": "2.2.0",
+    "@modelcontextprotocol/sdk": "1.32.3",
+    "@modelcontextprotocol/server": "2.6.0",
+    "better-auth": "1.7.32",
+    "drizzle-orm": "0.45.4",
+    "effect": "4.2.1",
+    "jose": "6.3.1",
+    "prettier": "3.10.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@sparticuz/chromium": "158.0.1",
+    "@types/node": "24.19.5",
+    "alchemy": "0.93.0",
+    "apps": "0.0.1-beta.165",
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260730.0",
+    "playwright": "1.66.1",
+    "typescript": "5.9.3"
+  }
+}

@@ -7,7 +7,7 @@
   },
   "dependencies": {
     "@personal-apps/native-http": "workspace:*",
-    "effect": "4.1.4"
+    "effect": "4.2.1"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20261117.1"
