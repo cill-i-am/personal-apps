@@ -1,0 +1,17 @@
+{
+  "name": "@personal-apps/probe-integration",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@personal-apps/api-probe": "workspace:*",
+    "@personal-apps/mcp-probe": "workspace:*",
+    "@personal-apps/native-http": "workspace:*",
+    "effect": "4.1.4"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261117.1",
+    "esbuild": "0.28.2",
+    "miniflare": "4.20260730.0",
+    "vitest": "5.1.0"
+  }
+}
