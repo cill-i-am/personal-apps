@@ -109,6 +109,36 @@ jobs:
         if: steps.sigen.outputs.affected == 'true'
         run: pnpm --filter @personal/sigen build && pnpm --filter @personal/sigen test && pnpm --filter @personal/sigen-api verify
 
+  verify-memory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      ALCHEMY_TELEMETRY_DISABLED: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26.15.1"
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: "12.31.0"
+          run_install: false
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      - id: memory
+        name: Check Memory and transitive inputs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node scripts/memory-affected.ts
+      - name: Verify Memory local-only Worker and synthetic D1 reopening, without deploying
+        if: steps.memory.outputs.affected == 'true'
+        run: pnpm --filter @personal/personal-memory verify
+
   parcel-preview:
     needs: verify
     if: >-
