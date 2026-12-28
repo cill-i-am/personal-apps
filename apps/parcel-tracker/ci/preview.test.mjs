@@ -32,6 +32,8 @@ const mock = (mode) => {
   const db = new DatabaseSync(":memory:");
   db.exec(versions.slice(0, mode === "pending" ? 2 : 3).join("\n"));
   const writes = [];
+  let settingsReads = 0;
+  let deploymentReads = 0;
   const calls = [];
   let current =
     {
@@ -41,6 +43,51 @@ const mock = (mode) => {
       duplicate: [...schedules, ...schedules],
     }[mode] ?? schedules;
 
+  const settings = () => {
+    settingsReads += 1;
+    if (writes.length && mode === "forbidden") {
+      return new Response(null, { status: 403 });
+    }
+    let revision = "a".repeat(40);
+    if (writes.length && mode !== "stale" && !(mode === "lag" && settingsReads === 2)) {
+      revision = mode === "foreign" ? "c".repeat(40) : env.GITHUB_SHA;
+    }
+    if (mode === "regression" && settingsReads === 3) {
+      revision = "a".repeat(40);
+    }
+    return respond({
+      bindings: [
+        {
+          name: "DB",
+          type: "d1",
+          id:
+            mode === "wrong" || (writes.length && mode === "changed") ? "wrong" : env.PREVIEW_D1_ID,
+        },
+        { name: "AUTH_SECRET", type: "secret_text" },
+        { name: "ORIGIN", type: "plain_text", text: env.PREVIEW_ORIGIN },
+        {
+          name: "REVISION",
+          type: "plain_text",
+          text: revision,
+        },
+      ],
+    });
+  };
+  const deployments = () => {
+    deploymentReads += 1;
+    let version_id = "1".repeat(32);
+    if (
+      writes.length &&
+      !(mode === "lag" && deploymentReads <= 3) &&
+      mode !== "oldVersion" &&
+      mode !== "regression"
+    ) {
+      version_id = mode === "mismatch" ? "3".repeat(32) : "2".repeat(32);
+    }
+    return respond({
+      deployments: [{ versions: [{ version_id, percentage: mode === "split" ? 50 : 100 }] }],
+    });
+  };
   const request = async (url, options) => {
     assert.ok(typeof url === "string");
     const init = z
@@ -60,21 +107,7 @@ const mock = (mode) => {
     }
     assert.ok(url.startsWith(`${api}/`));
     if (url === `${worker}/settings`) {
-      return respond({
-        bindings: [
-          {
-            name: "DB",
-            type: "d1",
-            id: mode === "wrong" ? "wrong" : env.PREVIEW_D1_ID,
-          },
-          { name: "AUTH_SECRET", type: "secret_text" },
-          { name: "ORIGIN", text: env.PREVIEW_ORIGIN },
-          {
-            name: "REVISION",
-            text: writes.includes(worker) ? env.GITHUB_SHA : "previous",
-          },
-        ],
-      });
+      return settings();
     }
     if (url === `${worker}/schedules`) {
       assert.equal(init.method, "GET");
@@ -84,10 +117,7 @@ const mock = (mode) => {
       return respond({ schedules: current });
     }
     if (url === `${worker}/deployments`) {
-      const version_id = mode === "mismatch" ? "other" : "abc";
-      return respond({
-        deployments: [{ versions: [{ version_id, percentage: 100 }] }],
-      });
+      return deployments();
     }
     if (url === database) {
       return respond({ uuid: env.PREVIEW_D1_ID, name });
@@ -119,7 +149,10 @@ const mock = (mode) => {
     assert.ok(script instanceof Blob);
     assert.equal(script.type, "application/javascript+module");
     assert.deepEqual(Buffer.from(await script.arrayBuffer()), source);
-    return respond({ deployment_id: "abc" });
+    if (mode === "failed") {
+      return new Response(null, { status: 503 });
+    }
+    return respond({ deployment_id: "2".repeat(32) });
   };
   return { request, writes, calls };
 };
@@ -226,3 +259,61 @@ await test("require the tested Worker digest", () => {
     verifyBundle(Buffer.from("changed"), digest);
   }, /digest mismatch/u);
 });
+
+await test("only the observed prior revision and version can lag behind upload", async () => {
+  const { request, writes, calls } = mock("lag");
+  const sleeps = [];
+  await deploy("preview", env, source, request, {
+    now: () => 0,
+    sleep: async (ms) => {
+      sleeps.push(ms);
+      await Promise.resolve();
+    },
+  });
+  assert.deepEqual(writes, [worker]);
+  assert.deepEqual(sleeps, [500, 1000]);
+  assert.deepEqual(calls.slice(calls.indexOf(`PUT ${worker}`) + 1), [
+    ...Array.from({ length: 3 }, () => [
+      `GET ${worker}/settings`,
+      scheduleRead,
+      `GET ${worker}/deployments`,
+    ]).flat(),
+    `POST ${mcp}`,
+  ]);
+});
+await Promise.all(
+  Array.from(
+    [
+      ["stale", /timed out/u, 5],
+      ["oldVersion", /timed out/u, 5],
+      ["foreign", /Unexpected preview revision/u, 0],
+      ["changed", /Invalid preview bindings/u, 0],
+      ["failed", /503/u, 0],
+      ["forbidden", /403/u, 0],
+      ["regression", /Unexpected preview revision/u, 1],
+      ["split", /Unexpected preview deployment/u, 0],
+    ],
+    async ([mode, reason, count]) => {
+      await test(`bounded readback: ${mode}`, async () => {
+        const { request, writes, calls } = mock(mode);
+        let sleeps = 0;
+        await assert.rejects(
+          deploy("preview", env, source, request, {
+            now: () => 0,
+            sleep: async () => {
+              sleeps += 1;
+              await Promise.resolve();
+            },
+          }),
+          reason,
+        );
+        assert.equal(sleeps, count);
+        assert.deepEqual(writes, mode === "split" ? [] : [worker]);
+        assert.ok(!calls.includes(`POST ${mcp}`));
+        if (mode === "failed") {
+          assert.equal(calls.at(-1), `PUT ${worker}`);
+        }
+      });
+    },
+  ),
+);

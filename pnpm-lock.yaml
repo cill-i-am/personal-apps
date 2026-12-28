@@ -306,6 +306,9 @@ importers:
         specifier: 4.6.7
         version: 4.6.7
     devDependencies:
+      '@personal-apps/release-readback':
+        specifier: workspace:*
+        version: link:../../packages/release-readback
       '@sparticuz/chromium':
         specifier: 158.0.1
         version: 158.0.1
@@ -437,6 +440,8 @@ importers:
       '@cloudflare/workers-types':
         specifier: 5.20261117.1
         version: 5.20261117.1
+
+  packages/release-readback: {}
 
   packages/sigen:
     dependencies:
