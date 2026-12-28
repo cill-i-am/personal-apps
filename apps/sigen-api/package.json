@@ -1,0 +1,29 @@
+{
+  "name": "@personal/sigen-api",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node scripts/tsrs.ts --noEmit -p tsconfig.json",
+    "build": "tsc -p tsconfig.json --noEmit && node --import tsx scripts/build-worker.ts",
+    "test": "vitest run --exclude scripts/sigen-worker-runtime.test.ts && vitest run scripts/sigen-worker-runtime.test.ts --testTimeout=120000",
+    "verify:built": "pnpm check && pnpm test",
+    "verify": "pnpm build && pnpm verify:built"
+  },
+  "dependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.87",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@personal/sigen": "workspace:*",
+    "alchemy": "2.0.0-beta.87",
+    "apps": "0.0.1-beta.141",
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "5.20261117.1",
+    "@effect/platform-node": "4.2.1",
+    "@types/node": "26.6.6",
+    "miniflare": "5.20261117.0-beta",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

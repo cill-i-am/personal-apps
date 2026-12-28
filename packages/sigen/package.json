@@ -1,0 +1,50 @@
+{
+  "name": "@personal/sigen",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/model.ts",
+    "./client": "./src/client.ts",
+    "./settings": "./src/settings.ts",
+    "./equipment": "./src/equipment.ts",
+    "./alarms": "./src/alarms.ts",
+    "./history": "./src/history.ts",
+    "./controls": "./src/controls.ts",
+    "./tariffs": "./src/tariffs.ts",
+    "./backup": "./src/backup.ts",
+    "./profile": "./src/profile.ts",
+    "./stations": "./src/stations.ts",
+    "./loads": "./src/loads.ts",
+    "./preheating": "./src/preheating.ts",
+    "./request-budget": "./src/request-budget.ts",
+    "./third-party": "./src/third-party.ts",
+    "./charging": "./src/charging.ts",
+    "./load-settings": "./src/load-settings.ts",
+    "./time-of-use": "./src/time-of-use.ts",
+    "./controls-client": "./src/controls-client.ts",
+    "./charging-client": "./src/charging-client.ts",
+    "./consumption-client": "./src/consumption-client.ts",
+    "./energy-profile-client": "./src/energy-profile-client.ts",
+    "./load-settings-client": "./src/load-settings-client.ts",
+    "./loads-client": "./src/loads-client.ts",
+    "./preheating-client": "./src/preheating-client.ts",
+    "./stations-client": "./src/stations-client.ts",
+    "./third-party-client": "./src/third-party-client.ts",
+    "./test-fixtures/provider": "./src/__fixtures__/provider.ts",
+    "./test-fixtures/remaining": "./src/__fixtures__/remaining.ts",
+    "./test-fixtures/expanded": "./src/__fixtures__/expanded.ts"
+  },
+  "scripts": {
+    "check": "tsrs -p .",
+    "test": "vitest run",
+    "build": "tsc -p tsconfig.build.json"
+  },
+  "dependencies": {
+    "effect": "4.2.1"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.6",
+    "typescript": "7.0.2",
+    "vitest": "5.1.0"
+  }
+}

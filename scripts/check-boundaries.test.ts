@@ -10,6 +10,7 @@ interface FixtureUnit {
   name: string;
   deps: Record<string, string>;
   source: string;
+  exports?: Record<string, string>;
 }
 
 const runBoundaryFixture = (
@@ -35,7 +36,7 @@ const runBoundaryFixture = (
       mkdirSync(target, { recursive: true });
       writeFileSync(
         path.resolve(target, "package.json"),
-        JSON.stringify({ name: unit.name, dependencies: unit.deps }),
+        JSON.stringify({ name: unit.name, dependencies: unit.deps, exports: unit.exports }),
       );
       writeFileSync(path.resolve(target, "index.ts"), unit.source);
     }
@@ -113,4 +114,57 @@ it("detects a cycle in static package imports even with missing manifest declara
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("dependency not declared");
   expect(result.stderr).toContain("package dependency cycle:");
+});
+
+const exportedHelper = (source = "export const value = 2;") => ({
+  ...helper(source),
+  exports: { "./public": "./index.ts", "./wildcard/*": "./src/*", "./escape": "../private.ts" },
+});
+
+it("accepts an exact declared package export", () => {
+  expect(
+    runBoundaryFixture('import "@sample/helpers/public";', { "@sample/helpers": "workspace:*" }, [
+      exportedHelper(),
+    ]).status,
+  ).toBe(0);
+});
+
+it.each(["private", "publci", "wildcard/private", "escape"])(
+  "rejects undeclared or nonliteral subpath %s",
+  (subpath) => {
+    const result = runBoundaryFixture(
+      `import "@sample/helpers/${subpath}";`,
+      { "@sample/helpers": "workspace:*" },
+      [exportedHelper()],
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("declared package export");
+  },
+);
+
+it("rejects private self-import subpath", () => {
+  const result = runBoundaryFixture("export const value = 1;", {}, [
+    exportedHelper('import "@sample/helpers/private";'),
+  ]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("declared package export");
+});
+
+it("detects cycles with an exported subpath dependency", () => {
+  const result = runBoundaryFixture(
+    'import "@sample/helpers/public";',
+    { "@sample/helpers": "workspace:*" },
+    [{ ...exportedHelper('import "@sample/shared";'), deps: { "@sample/shared": "workspace:*" } }],
+  );
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("package dependency cycle:");
+});
+
+it("rejects the pinned third-party expression in any unrelated file", () => {
+  const result = runBoundaryFixture(
+    'export const load = () => import(new URL("ApplyMigrations.js", import.meta.resolve("@alchemy.run/cloudflare/D1")).href);',
+    { "@alchemy.run/cloudflare": "2.0.0-beta.87" },
+  );
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("Unresolved dynamic import");
 });

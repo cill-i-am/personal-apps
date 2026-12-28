@@ -3,12 +3,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsrs --project tsconfig.json --noEmit && pnpm --filter @personal/agent-board check",
+    "check": "tsrs --project tsconfig.json --noEmit && pnpm --filter @personal/agent-board check && pnpm --filter @personal/sigen check && pnpm --filter @personal/sigen-api check",
     "lint": "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsrs-lint oxlint --type-aware --deny-warnings --report-unused-disable-directives .",
     "format:check": "oxfmt --check .",
     "boundaries": "node scripts/check-boundaries.ts",
-    "test": "vitest run --exclude \"apps/parcel-tracker/*.test.mjs\" --exclude \"apps/parcel-tracker/ci/*.test.mjs\" --exclude \"apps/agent-board/test/node/*.test.ts\" --exclude \"apps/agent-board/test/*.test.ts\"",
-    "verify": "pnpm verify:workspace && pnpm --filter @personal/parcel-tracker verify:built && pnpm --filter @personal/agent-board verify:built",
+    "test": "vitest run --exclude \"apps/parcel-tracker/*.test.mjs\" --exclude \"apps/parcel-tracker/ci/*.test.mjs\" --exclude \"apps/agent-board/test/node/*.test.ts\" --exclude \"apps/agent-board/test/*.test.ts\" --exclude \"apps/sigen-api/**/*.test.ts\" --exclude \"packages/sigen/**/*.test.ts\"",
+    "verify": "pnpm verify:workspace && pnpm --filter @personal/parcel-tracker verify:built && pnpm --filter @personal/agent-board verify:built && pnpm --filter @personal/sigen build && pnpm --filter @personal/sigen test && pnpm --filter @personal/sigen-api verify",
     "verify:workspace": "pnpm --filter @personal/parcel-tracker build && pnpm --filter @personal/agent-board build && pnpm check && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test"
   },
   "devDependencies": {

@@ -25,5 +25,5 @@
     "scripts/**/*.ts",
     "oxlint.config.ts"
   ],
-  "exclude": ["apps/agent-board/**"]
+  "exclude": ["apps/agent-board/**", "apps/sigen-api/**", "packages/sigen/**"]
 }
