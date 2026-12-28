@@ -1,6 +1,6 @@
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { RuntimeContext } from "alchemy";
-import { Config, Effect, Redacted } from "effect";
+import { Config, ConfigProvider, Effect, Redacted } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 
 import SigenAccountObjectLive, { SigenAccountObject } from "./account-object.js";
@@ -31,7 +31,18 @@ export default class SigenApi extends Cloudflare.Worker<SigenApi>()(
       return yield* Effect.die("Sigen owner and operator credentials must differ");
     }
     const vault = makeVault(encryptionKey);
-    const limiterNamespaceId = yield* Config.Int("SIGEN_OWNER_LIMIT_NAMESPACE_ID");
+    // WARNING: Direct Config reads here add runtime bindings; the native limit client uses only its binding name at runtime.
+    const limiterNamespaceId =
+      globalThis.__ALCHEMY_RUNTIME__ === true
+        ? "runtime-only"
+        : yield* Config.String("SIGEN_OWNER_LIMIT_NAMESPACE_ID").pipe(
+            Effect.provide(ConfigProvider.layer(ConfigProvider.fromEnv())),
+            Effect.flatMap((id) =>
+              /^[1-9][0-9]*$/u.test(id) && Number.isSafeInteger(Number(id))
+                ? Effect.succeed(id)
+                : Effect.die("Invalid Sigen owner rate-limit namespace"),
+            ),
+          );
     const limiter = yield* Cloudflare.Workers.RateLimit("SIGEN_OWNER_LIMIT", {
       namespaceId: limiterNamespaceId,
       simple: { limit: 30, period: 60 },

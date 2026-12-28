@@ -21,6 +21,11 @@ const secret = (value: string) => JSON.stringify({ _tag: "Redacted", value });
 
 it("runs the actual Sigen bundle, encrypted RPC and three scheduled renewals in workerd", async () => {
   const bundle = await Effect.runPromise(bundleWorker());
+  for (const file of bundle.files.filter((candidate) => candidate.path.endsWith(".js"))) {
+    const text =
+      typeof file.content === "string" ? file.content : new TextDecoder().decode(file.content);
+    expect(text.includes("SIGEN_OWNER_LIMIT_NAMESPACE_ID")).toBe(false);
+  }
   const persistence = await mkdtemp(path.join(tmpdir(), "sigen-runtime-"));
   let renewals = 0;
   let lastProviderTrafficAt = 0;
@@ -33,7 +38,11 @@ it("runs the actual Sigen bundle, encrypted RPC and three scheduled renewals in 
   };
   let solarPowerLimit = "4294967.295";
   let physicalWrites = 0;
-  const makeRuntime = (controlsEnabled = false) =>
+  const makeRuntime = (
+    controlsEnabled = false,
+    requestLimit = 100,
+    dataPath = path.join(persistence, "main"),
+  ) =>
     new Miniflare(
       convertV4MiniflareOptions({
         bindings: {
@@ -42,7 +51,6 @@ it("runs the actual Sigen bundle, encrypted RPC and three scheduled renewals in 
           ALCHEMY_STACK_NAME: "SigenApi",
           ALCHEMY_STAGE: "prod",
           ALCHEMY_WORKER_NAME: "sigen-api",
-          SIGEN_OWNER_LIMIT_NAMESPACE_ID: "12345",
           SIGEN_CONTROLS_ENABLED: secret(String(controlsEnabled)),
           SIGEN_ENABLED_OPERATIONS: secret("set_solar_power_limit"),
           SIGEN_OPERATOR_TOKEN_SHA256: secret(hash(operator)),
@@ -241,15 +249,37 @@ it("runs the actual Sigen bundle, encrypted RPC and three scheduled renewals in 
           SIGEN_OWNER_LIMIT: {
             namespace_id: "12345",
 
-            simple: { limit: 100, period: 60 },
+            simple: { limit: requestLimit, period: 60 },
           },
         },
-        resourcePersistencePath: persistence,
+        resourcePersistencePath: dataPath,
       }),
     );
   let runtime = makeRuntime();
   const client = new Client({ name: "sigen-runtime-check", version: "1" });
   try {
+    const limited = makeRuntime(false, 30, path.join(persistence, "rate-limit"));
+    try {
+      const url = new URL("/openapi.json", await limited.ready);
+      await Effect.runPromise(
+        Effect.forEach(
+          Array.from({ length: 31 }, (_, count) => count),
+          (count) =>
+            Effect.promise(async () => {
+              const response = await fetch(url, { headers: { authorization: `Bearer ${owner}` } });
+              expect(response.status).toBe(count < 30 ? 200 : 429);
+              if (count === 30) {
+                expect(response.headers.get("retry-after")).toBe("60");
+              }
+              await response.arrayBuffer();
+            }),
+          { concurrency: 1, discard: true },
+        ),
+      );
+      expect(lastProviderTrafficAt).toBe(0);
+    } finally {
+      await limited.dispose();
+    }
     const url = new URL("/mcp", await runtime.ready);
     const anonymous = await fetch(url, { method: "POST" });
     expect(anonymous.status).toBe(401);
