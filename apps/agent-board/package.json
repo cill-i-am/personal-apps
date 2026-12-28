@@ -5,10 +5,11 @@
   "scripts": {
     "build:local": "esbuild test/local-entry.ts --bundle --platform=browser --format=esm --external:cloudflare:workers --outfile=dist/worker.mjs",
     "build": "pnpm build:local && esbuild src/worker.ts --bundle --platform=browser --format=esm --external:cloudflare:workers --outfile=dist/hosted.mjs",
-    "check": "tsrs -p . && tsrs -p test/node",
+    "check": "tsrs -p . && tsrs -p ci && tsrs -p test/node",
     "test": "node --test --test-concurrency=1 --test-timeout=45000 test/node/*.test.ts && vitest run test/roles.test.ts test/request.test.ts",
     "verify:built": "pnpm check && pnpm test",
-    "verify": "pnpm build && pnpm verify:built"
+    "verify": "pnpm build && pnpm verify:built",
+    "release:preview": "node ci/alchemy.run.ts"
   },
   "dependencies": {
     "@better-auth/mcp": "1.7.32",
@@ -21,8 +22,11 @@
     "@cloudflare/workers-types": "5.20261223.1",
     "@modelcontextprotocol/client": "2.6.0",
     "@modelcontextprotocol/sdk": "1.32.3",
+    "@personal-apps/release-readback": "workspace:*",
+    "alchemy": "0.93.0",
     "esbuild": "0.28.2",
     "miniflare": "5.20261217.1",
+    "msw": "3.0.13",
     "vitest": "5.1.0"
   }
 }

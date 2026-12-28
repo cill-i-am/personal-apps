@@ -16,6 +16,9 @@ jobs:
       tested_sha: ${{ steps.tested.outputs.sha }}
       worker_sha256: ${{ steps.tested.outputs.digest }}
       affected: ${{ steps.parcel.outputs.affected }}
+      board_affected: ${{ steps.board.outputs.affected }}
+      board_tested_sha: ${{ steps.board_tested.outputs.sha }}
+      board_worker_sha256: ${{ steps.board_tested.outputs.digest }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,9 +56,22 @@ jobs:
         if: steps.parcel.outputs.affected == 'true'
         run: pnpm --filter @personal/parcel-tracker verify:built
 
+      - id: board_tested
+        name: Pin Agent Board input
+        if: steps.board.outputs.affected == 'true'
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          echo "sha=$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+          echo "digest=$(sha256sum apps/agent-board/dist/hosted.mjs | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Verify Agent Board in Miniflare with synthetic WebAuthn and OAuth
         if: steps.board.outputs.affected == 'true'
         run: pnpm --filter @personal/agent-board verify:built
+
+      - name: Check Agent Board tested bytes
+        if: steps.board.outputs.affected == 'true'
+        env:
+          DIGEST: ${{ steps.board_tested.outputs.digest }}
+        run: echo "$DIGEST  apps/agent-board/dist/hosted.mjs" | sha256sum -c -
 
       - name: Check tested bytes
         if: steps.parcel.outputs.affected == 'true'
@@ -148,3 +164,60 @@ jobs:
           PREVIEW_D1_ID: ${{ secrets.PREVIEW_D1_ID }}
           PREVIEW_ORIGIN: ${{ secrets.PREVIEW_ORIGIN }}
         run: node alchemy.run.mjs
+
+  agent-board-preview:
+    needs: verify
+    if: >-
+      github.repository == 'cill-i-am/personal-apps' &&
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.AGENT_BOARD_PREVIEW_ENABLED == 'true' &&
+      needs.verify.result == 'success' && needs.verify.outputs.board_affected == 'true' &&
+      needs.verify.outputs.board_tested_sha == github.sha && needs.verify.outputs.board_worker_sha256 != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: agent-board-preview
+    concurrency:
+      group: agent-board-preview
+      cancel-in-progress: false
+    env:
+      TESTED_SHA: ${{ needs.verify.outputs.board_tested_sha }}
+      TESTED_WORKER_SHA256: ${{ needs.verify.outputs.board_worker_sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ needs.verify.outputs.board_tested_sha }}
+          fetch-depth: 0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24.24.0"
+          package-manager-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: "12.31.0"
+          run_install: false
+          cache: false
+      - run: pnpm install --frozen-lockfile
+      - name: Rebuild and verify immutable Agent Board input
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          pnpm --filter @personal/agent-board build
+          echo "$TESTED_WORKER_SHA256  apps/agent-board/dist/hosted.mjs" | sha256sum -c -
+      - id: current
+        name: Refuse superseded main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tip=$(gh api repos/cill-i-am/personal-apps/git/ref/heads/main --jq '.object.sha')
+          test "$tip" = "$GITHUB_SHA"
+          echo "sha=$tip" >> "$GITHUB_OUTPUT"
+      - name: Update only the existing Board preview
+        working-directory: apps/agent-board
+        env:
+          AGENT_BOARD_PREVIEW_ENABLED: ${{ vars.AGENT_BOARD_PREVIEW_ENABLED }}
+          MAIN_SHA: ${{ steps.current.outputs.sha }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          BOARD_PREVIEW_CONFIG: ${{ secrets.BOARD_PREVIEW_CONFIG }}
+          BOARD_ACTORS: ${{ secrets.BOARD_ACTORS }}
+        run: pnpm release:preview
