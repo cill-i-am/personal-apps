@@ -24,5 +24,6 @@
     "fixtures/**/*.ts",
     "scripts/**/*.ts",
     "oxlint.config.ts"
-  ]
+  ],
+  "exclude": ["apps/agent-board/**"]
 }

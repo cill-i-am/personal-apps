@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "types": ["@cloudflare/workers-types"],
+    "lib": ["ES2024"]
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts", "stack-contract.ts"],
+  "exclude": ["dist", "node_modules", "test/node"]
+}

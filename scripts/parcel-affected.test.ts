@@ -23,7 +23,7 @@ test("shared build inputs, deletes and first pushes cannot silently skip Parcel"
     expect(affectsParcel([file], [parcel])).toBe(true);
   }
   expect(affectsParcel([`${parcel}/old.ts`, "apps/elsewhere/new.ts"], [parcel])).toBe(true);
-  expect(() => affectsParcel([], [])).toThrow("Missing Parcel");
+  expect(() => affectsParcel([], [])).toThrow("Missing apps/parcel-tracker");
   expect(parcelChanged("0".repeat(40))).toBe(true);
   expect(parcelChanged(undefined)).toBe(true);
 });
