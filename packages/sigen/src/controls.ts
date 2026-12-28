@@ -1,0 +1,609 @@
+import { Schema, absurd } from "effect";
+
+import { SigenAiTarget, activeProfileLimitScope } from "./active-profile-limits.js";
+import {
+  LoadControlChange,
+  LoadControlSnapshot,
+  isLoadControlChange,
+  loadControlMatches,
+} from "./load-controls.js";
+import { LoadKey, LoadPath, SmartLoadState } from "./loads.js";
+import {
+  ActiveProfileLimitScope,
+  FailureReason,
+  OperatingMode,
+  Percent,
+  StationId,
+  Timestamp,
+} from "./model.js";
+import {
+  ActiveProfileTarget,
+  ProfileChange,
+  ProfileConfiguration,
+  ProfileControlSnapshot,
+  profileControlMatches,
+  isProfileChange,
+} from "./profile-controls.js";
+import { Sources } from "./profile-extras.js";
+import { BatteryDischargePriority, SolarPriority } from "./profile.js";
+import {
+  ScheduledSettingsChange,
+  ScheduledSettingsSnapshot,
+  scheduledSettingsMatch,
+  isScheduledSettingsChange,
+} from "./scheduled-settings-controls.js";
+import {
+  WritablePowerLimit,
+  WritableWatts,
+  BatterySettings,
+  GridSettings,
+  ManualOverride,
+  PeakShavingSchedule,
+  PeakShavingSlot,
+  samePeakShavingPreset,
+  SolarSettings,
+} from "./settings.js";
+import { TimeOfUseChange, TimeOfUseSnapshot, timeOfUseMatches } from "./time-of-use.js";
+
+export const SolarPriorityChange = Schema.Struct({
+  providerDeviceType: Schema.NullOr(Schema.Int),
+  providerLoadType: Schema.Int,
+  providerPriority: Schema.Int,
+  smartLoadPath: Schema.NullOr(LoadPath),
+});
+const WholePercent = Percent.check(Schema.isInt());
+export { WritablePowerLimit } from "./settings.js";
+export { activeProfileLimitScope } from "./active-profile-limits.js";
+const ManualDuration = Schema.Int.check(Schema.isBetween({ maximum: 120, minimum: 30 }));
+export const ControlChangeSchema = Schema.Union([
+  LoadControlChange,
+  ProfileChange,
+  ScheduledSettingsChange,
+  TimeOfUseChange,
+  Schema.Struct({
+    enabled: Schema.Boolean,
+    loadKey: LoadKey,
+    loadPath: LoadPath,
+    operation: Schema.Literal("set_smart_load_switch"),
+  }),
+  Schema.Struct({
+    operation: Schema.Literal("set_battery_discharge_priority"),
+    sources: Sources,
+  }),
+  Schema.Struct({
+    entries: Schema.Array(SolarPriorityChange).check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+    operation: Schema.Literal("set_solar_priority"),
+  }),
+  Schema.Struct({
+    durationMinutes: ManualDuration,
+    limit: WritablePowerLimit,
+    mode: Schema.Literals(["charge", "discharge"]),
+    operation: Schema.Literal("start_manual_override"),
+  }),
+  Schema.Struct({
+    durationMinutes: ManualDuration,
+    mode: Schema.Literals(["hold", "self_consumption"]),
+    operation: Schema.Literal("start_manual_override"),
+  }),
+  Schema.Struct({
+    backupSocPercent: WholePercent,
+    chargeSocPercent: WholePercent,
+    dischargeSocPercent: WholePercent,
+    operation: Schema.Literal("set_battery_soc_thresholds"),
+    peakShavingSocPercent: WholePercent,
+  }).check(
+    Schema.makeFilter(
+      (value) =>
+        value.dischargeSocPercent <= value.chargeSocPercent &&
+        value.backupSocPercent <= value.chargeSocPercent &&
+        value.peakShavingSocPercent <= value.chargeSocPercent,
+    ),
+  ),
+  Schema.Struct({
+    enabled: Schema.Boolean,
+    operation: Schema.Literal("set_peak_shaving_schedule"),
+    reserveSocPercent: WholePercent,
+
+    slots: Schema.Array(
+      Schema.Struct({ ...PeakShavingSlot.fields, peakPowerW: WritableWatts }),
+    ).check(Schema.isMaxLength(64)),
+    timezone: PeakShavingSchedule.fields.timezone,
+  }),
+  Schema.Struct({ operation: Schema.Literal("stop_manual_override") }),
+  Schema.Struct({
+    operation: Schema.Literal("set_backup_reserve"),
+    reservePercent: WholePercent,
+  }),
+  Schema.Struct({
+    charge: WritablePowerLimit,
+    discharge: WritablePowerLimit,
+    operation: Schema.Literal("set_battery_power_limits"),
+  }),
+  Schema.Struct({
+    limit: WritablePowerLimit,
+    operation: Schema.Literal("set_solar_power_limit"),
+  }),
+  Schema.Struct({
+    enabled: Schema.Boolean,
+    operation: Schema.Literal("set_battery_export"),
+  }),
+  Schema.Struct({
+    operation: Schema.Literal("set_grid_export_limit"),
+    watts: WritableWatts,
+  }),
+  Schema.Struct({
+    operation: Schema.Literal("set_grid_import_limit"),
+    watts: WritableWatts,
+  }),
+  Schema.Struct({
+    amperes: Schema.Finite.check(Schema.isGreaterThan(0), Schema.isMultipleOf(0.1)),
+    operation: Schema.Literal("set_grid_connection_current"),
+  }),
+  Schema.Struct({
+    operation: Schema.Literal("set_operating_mode"),
+    profileId: Schema.Int.check(Schema.isGreaterThanOrEqualTo(-1)),
+    providerMode: Schema.Literals([0, 1, 5, 9]),
+  }),
+]);
+export type ControlChange = typeof ControlChangeSchema.Type;
+export { ControlChangeSchema as ControlChange };
+export const ControlSnapshotSchema = Schema.Union([
+  LoadControlSnapshot,
+  ProfileControlSnapshot,
+  ScheduledSettingsSnapshot,
+  TimeOfUseSnapshot,
+  Schema.Struct({
+    kind: Schema.Literal("smart_load"),
+    settings: SmartLoadState,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("battery_priority"),
+    settings: BatteryDischargePriority,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("solar_priority"),
+    settings: SolarPriority,
+  }),
+  Schema.Struct({ kind: Schema.Literal("battery"), settings: BatterySettings }),
+  Schema.Struct({ kind: Schema.Literal("grid"), settings: GridSettings }),
+  Schema.Struct({ kind: Schema.Literal("solar"), settings: SolarSettings }),
+  Schema.Struct({
+    kind: Schema.Literal("mode"),
+    settings: Schema.Struct({
+      ...OperatingMode.fields,
+      selectedProfile: Schema.optionalKey(ProfileConfiguration),
+    }),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("peak_shaving"),
+    settings: PeakShavingSchedule,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("manual"),
+    settings: Schema.Struct({
+      enabled: ManualOverride.fields.enabled,
+      fetchedAt: Timestamp,
+      providerEndTime: ManualOverride.fields.providerEndTime,
+      providerMode: ManualOverride.fields.providerMode,
+      stationId: StationId,
+    }),
+  }),
+]);
+export type ControlSnapshot = typeof ControlSnapshotSchema.Type;
+export { ControlSnapshotSchema as ControlSnapshot };
+export const CommandId = Schema.String.check(Schema.isUUID());
+const Fingerprint = Schema.String.check(Schema.isPattern(/^[a-f0-9]{64}$/u));
+export const PrepareCommandInput = Schema.Struct({
+  change: ControlChangeSchema,
+  commandId: CommandId,
+  stationId: StationId,
+});
+export const CommandInput = Schema.Struct({
+  commandId: CommandId,
+  stationId: StationId,
+});
+export const ApproveCommandInput = Schema.Struct({
+  ...CommandInput.fields,
+  change: ControlChangeSchema,
+  current: ControlSnapshotSchema,
+  mode: Schema.Literals(["once", "always"]),
+  reviewFingerprint: Fingerprint,
+});
+export const ApprovalScope = Schema.Union([
+  Schema.Struct({
+    operation: Schema.Literal("set_active_energy_profile_limits"),
+    setting: ActiveProfileLimitScope,
+    stationId: StationId,
+    target: SigenAiTarget,
+  }),
+  Schema.Struct({
+    operation: Schema.Literal("set_active_energy_profile_parameters"),
+    stationId: StationId,
+    target: ActiveProfileTarget,
+  }),
+  Schema.Struct({
+    operation: Schema.Literals([
+      "update_energy_profile",
+      "set_energy_profile_parameters",
+      "set_energy_profile_priorities",
+      "set_energy_profile_schedules",
+      "delete_energy_profile",
+    ]),
+    profileId: Schema.Int.check(Schema.isGreaterThan(0)),
+    stationId: StationId,
+  }),
+  Schema.Struct({
+    loadKey: LoadKey,
+    loadPath: LoadPath,
+    operation: Schema.Literals([
+      "set_smart_load_switch",
+      "set_smart_load_mode",
+      "set_smart_load_off_grid_control",
+      "set_smart_load_schedule",
+    ]),
+    stationId: StationId,
+  }),
+  Schema.Struct({
+    operation: Schema.Literals([
+      "set_preheating_schedule",
+      "set_energy_saving_settings",
+      "create_energy_profile",
+      "replace_automation_schedule",
+      "set_backup_reserve",
+      "set_battery_power_limits",
+      "set_solar_power_limit",
+      "set_battery_export",
+      "set_grid_export_limit",
+      "set_grid_import_limit",
+      "set_grid_connection_current",
+      "set_operating_mode",
+      "activate_time_of_use_mode",
+      "set_battery_soc_thresholds",
+      "set_peak_shaving_schedule",
+      "stop_manual_override",
+      "start_manual_override",
+      "set_battery_discharge_priority",
+      "set_solar_priority",
+    ]),
+    stationId: StationId,
+  }),
+]);
+export const approvalScope: (
+  stationId: StationId,
+  change: ControlChange,
+) => typeof ApprovalScope.Type = (stationId, change) => {
+  if (change.operation === "set_active_energy_profile_limits") {
+    return {
+      operation: change.operation,
+      setting: activeProfileLimitScope(change.setting),
+      stationId,
+      target: change.target,
+    };
+  }
+  if (change.operation === "set_active_energy_profile_parameters") {
+    return {
+      operation: change.operation,
+      stationId,
+      target: change.target,
+    };
+  }
+  if (
+    change.operation === "set_energy_profile_parameters" ||
+    change.operation === "set_energy_profile_priorities" ||
+    change.operation === "set_energy_profile_schedules" ||
+    change.operation === "update_energy_profile" ||
+    change.operation === "delete_energy_profile"
+  ) {
+    return {
+      operation: change.operation,
+      profileId: change.profileId,
+      stationId,
+    };
+  }
+  if (change.operation === "set_smart_load_switch" || isLoadControlChange(change)) {
+    return {
+      loadKey: change.loadKey,
+      loadPath: change.loadPath,
+      operation: change.operation,
+      stationId,
+    };
+  }
+  return {
+    operation: change.operation,
+    stationId,
+  };
+};
+export const ApprovalGrant = Schema.Struct({
+  createdAt: Timestamp,
+  grantId: CommandId,
+  scope: ApprovalScope,
+});
+export const ApprovalGrants = Schema.Struct({
+  grants: Schema.Array(ApprovalGrant).check(Schema.isMaxLength(32)),
+});
+export const RevokeApprovalInput = Schema.Struct({
+  grantId: CommandId,
+  stationId: StationId,
+});
+const Attempt = { attemptedAt: Timestamp };
+export const CommandPhase = Schema.Union([
+  Schema.Struct({ status: Schema.Literal("prepared") }),
+  Schema.Struct({
+    approval: Schema.Union([
+      Schema.Struct({ kind: Schema.Literal("once") }),
+      Schema.Struct({ grantId: CommandId, kind: Schema.Literal("grant") }),
+    ]),
+    status: Schema.Literal("approved"),
+  }),
+  Schema.Struct({ ...Attempt, status: Schema.Literal("dispatching") }),
+  Schema.Struct({ ...Attempt, status: Schema.Literal("accepted") }),
+  Schema.Struct({
+    ...Attempt,
+    observed: ControlSnapshotSchema,
+    observedAt: Timestamp,
+    status: Schema.Literal("verified"),
+  }),
+  Schema.Struct({
+    ...Attempt,
+    reason: FailureReason,
+    status: Schema.Literal("outcome_unknown"),
+  }),
+  Schema.Struct({ reason: FailureReason, status: Schema.Literal("rejected") }),
+]);
+export const CommandReview = Schema.Struct({
+  change: ControlChangeSchema,
+  commandId: CommandId,
+  current: ControlSnapshotSchema,
+  expiresAt: Timestamp,
+  preparedAt: Timestamp,
+  reviewFingerprint: Fingerprint,
+  stationId: StationId,
+});
+export const CommandSchema = Schema.Struct({
+  phase: CommandPhase,
+  review: CommandReview,
+});
+export type Command = typeof CommandSchema.Type;
+export { CommandSchema as Command };
+
+/** Fetch times are not device configuration. Everything else in the relevant snapshot is conflict-sensitive. */
+export const snapshotConfiguration = (snapshot: ControlSnapshot) => {
+  const { fetchedAt: _fetchedAt, ...settings } = snapshot.settings;
+  return JSON.stringify({ kind: snapshot.kind, settings });
+};
+
+const matchesPower = (
+  actual: typeof SolarSettings.Type.powerLimit,
+  expected: typeof WritablePowerLimit.Type,
+) =>
+  actual.kind === expected.kind &&
+  (actual.kind !== "limited" ||
+    (expected.kind === "limited" && Math.abs(actual.watts - expected.watts) < 0.001));
+
+const matchesGridPower = (
+  change: Extract<ControlChange, { operation: "set_grid_export_limit" | "set_grid_import_limit" }>,
+  snapshot: ControlSnapshot,
+) => {
+  if (snapshot.kind !== "grid") {
+    return false;
+  }
+  const power =
+    change.operation === "set_grid_export_limit"
+      ? snapshot.settings.exportPower
+      : snapshot.settings.importPower;
+  return (
+    power.enabled &&
+    matchesPower(power.effective, { kind: "limited", watts: change.watts }) &&
+    matchesPower(power.owner, { kind: "limited", watts: change.watts })
+  );
+};
+
+const matchesGridCurrent = (amperes: number, snapshot: ControlSnapshot) => {
+  if (snapshot.kind !== "grid") {
+    return false;
+  }
+  const { connectionCurrent } = snapshot.settings;
+
+  const ownerMatches =
+    connectionCurrent.ownerAmps === amperes ||
+    (connectionCurrent.ownerAmps === null && connectionCurrent.installerAmps === amperes);
+  return connectionCurrent.enabled && connectionCurrent.effectiveAmps === amperes && ownerMatches;
+};
+
+const matchesSoc = (
+  change: Extract<ControlChange, { operation: "set_battery_soc_thresholds" }>,
+  snapshot: ControlSnapshot,
+) =>
+  snapshot.kind === "battery" &&
+  snapshot.settings.chargeSocPercent === change.chargeSocPercent &&
+  snapshot.settings.dischargeSocPercent === change.dischargeSocPercent &&
+  snapshot.settings.backupSocPercent === change.backupSocPercent &&
+  snapshot.settings.peakShavingSocPercent === change.peakShavingSocPercent;
+const matchesPeakSchedule = (
+  change: Extract<ControlChange, { operation: "set_peak_shaving_schedule" }>,
+  snapshot: ControlSnapshot,
+) =>
+  snapshot.kind === "peak_shaving" &&
+  snapshot.settings.providerControlMode === (change.enabled ? 1 : 0) &&
+  snapshot.settings.timezone === change.timezone &&
+  samePeakShavingPreset(change, snapshot.settings);
+
+const matchesBatteryExport = (enabled: boolean, snapshot: ControlSnapshot) =>
+  snapshot.kind === "battery" &&
+  snapshot.settings.export.effectiveEnabled === enabled &&
+  snapshot.settings.export.ownerEnabled === enabled;
+
+const matchesSmartLoad = (
+  change: Extract<ControlChange, { operation: "set_smart_load_switch" }>,
+  snapshot: ControlSnapshot,
+) =>
+  snapshot.kind === "smart_load" &&
+  snapshot.settings.load.key === change.loadKey &&
+  snapshot.settings.load.path === change.loadPath &&
+  snapshot.settings.load.providerManualSwitch === (change.enabled ? 1 : 0);
+const matchesBatteryPriority = (
+  change: Extract<ControlChange, { operation: "set_battery_discharge_priority" }>,
+  snapshot: ControlSnapshot,
+) =>
+  snapshot.kind === "battery_priority" &&
+  JSON.stringify(snapshot.settings.providerSources) === JSON.stringify(change.sources);
+const matchesSolarPriority = (
+  change: Extract<ControlChange, { operation: "set_solar_priority" }>,
+  snapshot: ControlSnapshot,
+) =>
+  snapshot.kind === "solar_priority" &&
+  snapshot.settings.entries.length === change.entries.length &&
+  change.entries.every((expected) =>
+    snapshot.settings.entries.some(
+      (actual) =>
+        !actual.group &&
+        actual.groupPath.length === 1 &&
+        actual.providerLoadType === expected.providerLoadType &&
+        actual.providerDeviceType === expected.providerDeviceType &&
+        actual.smartLoadPath === expected.smartLoadPath &&
+        actual.providerPriority === expected.providerPriority,
+    ),
+  );
+const matchesBatteryPower = (
+  change: Extract<ControlChange, { operation: "set_battery_power_limits" }>,
+  snapshot: ControlSnapshot,
+) =>
+  snapshot.kind === "battery" &&
+  matchesPower(snapshot.settings.chargeLimit, change.charge) &&
+  matchesPower(snapshot.settings.dischargeLimit, change.discharge);
+
+const matchesReserve = (
+  change: Extract<ControlChange, { operation: "set_backup_reserve" }>,
+  snapshot: ControlSnapshot,
+) =>
+  snapshot.kind === "battery" && snapshot.settings.backupReservePercent === change.reservePercent;
+const matchesOperatingMode: (
+  change: Extract<ControlChange, { operation: "set_operating_mode" }>,
+  snapshot: ControlSnapshot,
+  reviewed: ControlSnapshot | undefined,
+) => boolean = (change, snapshot, reviewed) => {
+  if (
+    snapshot.kind !== "mode" ||
+    snapshot.settings.providerMode !== change.providerMode ||
+    snapshot.settings.profileId !== change.profileId
+  ) {
+    return false;
+  }
+  if (change.providerMode !== 9) {
+    return true;
+  }
+  if (
+    reviewed?.kind !== "mode" ||
+    reviewed.settings.selectedProfile === undefined ||
+    snapshot.settings.selectedProfile === undefined
+  ) {
+    return false;
+  }
+
+  const { providerActiveStatus: _beforeActive, ...before } = reviewed.settings.selectedProfile;
+  const { providerActiveStatus: _afterActive, ...after } = snapshot.settings.selectedProfile;
+  return JSON.stringify(before) === JSON.stringify(after);
+};
+const matchesExistingControl: (
+  change: Exclude<
+    ControlChange,
+    | typeof ProfileChange.Type
+    | typeof ScheduledSettingsChange.Type
+    | LoadControlChange
+    | TimeOfUseChange
+  >,
+  snapshot: ControlSnapshot,
+  reviewed?: ControlSnapshot,
+) => boolean = (change, snapshot, reviewed) => {
+  switch (change.operation) {
+    case "start_manual_override": {
+      return false;
+    }
+    case "set_smart_load_switch": {
+      return matchesSmartLoad(change, snapshot);
+    }
+    case "set_battery_discharge_priority": {
+      return matchesBatteryPriority(change, snapshot);
+    }
+    case "set_solar_priority": {
+      return matchesSolarPriority(change, snapshot);
+    }
+    case "set_battery_soc_thresholds": {
+      return matchesSoc(change, snapshot);
+    }
+    case "set_peak_shaving_schedule": {
+      return matchesPeakSchedule(change, snapshot);
+    }
+    case "stop_manual_override": {
+      return snapshot.kind === "manual" && !snapshot.settings.enabled;
+    }
+    case "set_backup_reserve": {
+      return matchesReserve(change, snapshot);
+    }
+    case "set_battery_power_limits": {
+      return matchesBatteryPower(change, snapshot);
+    }
+    case "set_battery_export": {
+      return matchesBatteryExport(change.enabled, snapshot);
+    }
+
+    case "set_solar_power_limit": {
+      return snapshot.kind === "solar" && matchesPower(snapshot.settings.powerLimit, change.limit);
+    }
+    case "set_grid_export_limit":
+    case "set_grid_import_limit": {
+      return matchesGridPower(change, snapshot);
+    }
+    case "set_grid_connection_current": {
+      return matchesGridCurrent(change.amperes, snapshot);
+    }
+    case "set_operating_mode": {
+      return matchesOperatingMode(change, snapshot, reviewed);
+    }
+    default: {
+      return absurd<never>(change);
+    }
+  }
+};
+
+export const controlMatches: (
+  change: ControlChange,
+  snapshot: ControlSnapshot,
+  reviewed?: ControlSnapshot,
+) => boolean = (change, snapshot, reviewed) => {
+  if (change.operation === "activate_time_of_use_mode") {
+    return (
+      snapshot.kind === "time_of_use" &&
+      timeOfUseMatches(snapshot, reviewed?.kind === "time_of_use" ? reviewed : undefined)
+    );
+  }
+  if (isLoadControlChange(change)) {
+    return (
+      snapshot.kind === "smart_load_settings" &&
+      loadControlMatches(
+        change,
+        snapshot,
+        reviewed?.kind === "smart_load_settings" ? reviewed : undefined,
+      )
+    );
+  }
+  if (isScheduledSettingsChange(change)) {
+    return (
+      (snapshot.kind === "preheating" || snapshot.kind === "energy_saving") &&
+      scheduledSettingsMatch(
+        change,
+        snapshot,
+        reviewed?.kind === "preheating" || reviewed?.kind === "energy_saving"
+          ? reviewed
+          : undefined,
+      )
+    );
+  }
+  if (isProfileChange(change)) {
+    return (
+      snapshot.kind === "profile" &&
+      profileControlMatches(change, snapshot, reviewed?.kind === "profile" ? reviewed : undefined)
+    );
+  }
+  return matchesExistingControl(change, snapshot, reviewed);
+};

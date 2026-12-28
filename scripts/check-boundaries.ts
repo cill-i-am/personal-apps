@@ -6,6 +6,16 @@ import { parseSync } from "oxc-parser";
 const categories = ["apps", "packages", "fixtures"] as const;
 type Category = (typeof categories)[number];
 
+const isExplicitExportTarget = (target: unknown): target is string =>
+  typeof target === "string" &&
+  target.startsWith("./") &&
+  !target.includes("*") &&
+  !target.includes("\\") &&
+  !target
+    .split("/")
+    .slice(1)
+    .some((part) => part === ".." || part === "node_modules");
+
 const readManifest = (path: string) => {
   const value: unknown = JSON.parse(readFileSync(path, "utf-8"));
   if (
@@ -21,7 +31,17 @@ const readManifest = (path: string) => {
     const entry: unknown = Object.getOwnPropertyDescriptor(value, name)?.value;
     return typeof entry === "object" && entry !== null ? Object.keys(entry) : [];
   });
-  return { name: value.name, dependencies: new Set(deps) };
+  const exports: unknown = Object.getOwnPropertyDescriptor(value, "exports")?.value;
+  const publicSubpaths = new Set(
+    typeof exports === "object" && exports !== null && !Array.isArray(exports)
+      ? Object.entries(exports).flatMap(([key, target]: [string, unknown]) =>
+          key.startsWith("./") && !key.includes("*") && isExplicitExportTarget(target)
+            ? [key.slice(1)]
+            : [],
+        )
+      : [],
+  );
+  return { name: value.name, dependencies: new Set(deps), publicSubpaths };
 };
 
 const directories = (path: string) => {
@@ -139,7 +159,14 @@ export const checkWorkspace = (root: string) => {
   );
   for (const unit of units) {
     for (const file of workspaceFiles(unit.path)) {
-      for (const name of imports(file)) {
+      let resolvedImports: string[];
+      try {
+        resolvedImports = imports(file);
+      } catch (error) {
+        findings.push(error instanceof Error ? error.message : String(error));
+        continue;
+      }
+      for (const name of resolvedImports) {
         const location = `${nodePath.relative(root, file)} → ${name}`;
         if (name.startsWith(".") || name.startsWith("/")) {
           if (!within(unit.path, nodePath.resolve(nodePath.dirname(file), name))) {
@@ -153,6 +180,9 @@ export const checkWorkspace = (root: string) => {
         if (target === undefined) {
           continue;
         }
+        if (name !== target.name && !target.publicSubpaths.has(name.slice(target.name.length))) {
+          findings.push(`${location}: import through declared package export`);
+        }
         if (target.name === unit.name) {
           continue;
         }
@@ -164,9 +194,6 @@ export const checkWorkspace = (root: string) => {
         }
         if (!unit.dependencies.has(target.name)) {
           findings.push(`${location}: dependency not declared`);
-        }
-        if (name !== target.name) {
-          findings.push(`${location}: import through package root export`);
         }
       }
     }
