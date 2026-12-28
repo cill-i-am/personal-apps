@@ -1,3 +1,4 @@
+import { waitForReadback } from "@personal-apps/release-readback";
 import { createHash } from "node:crypto";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -14,8 +15,11 @@ const bindingSchema = z.object({
   type: text.optional(),
   text: text.optional(),
 });
+const versionId = text
+  .regex(/^(?:[a-f0-9]{32}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/u)
+  .transform((id) => id.replaceAll("-", ""));
 const deployment = z.object({
-  versions: z.array(z.object({ version_id: text, percentage: z.number() })),
+  versions: z.array(z.object({ version_id: versionId, percentage: z.number() })),
 });
 /**
  * @param {Uint8Array} source - Exact bundle tested in verification.
@@ -53,8 +57,9 @@ const assertContext = (stage, env) => {
  * @param {NodeJS.ProcessEnv} env - Caller-provided staging metadata and credentials.
  * @param {Uint8Array} source - Verified digest input.
  * @param {typeof fetch} [request] - Transport used for preview readback and upload.
+ * @param {import("@personal-apps/release-readback").Clock} [clock] - Readback deadline and backoff.
  */
-export const deploy = async (stage, env, source, request = fetch) => {
+export const deploy = async (stage, env, source, request, clock) => {
   const {
     CLOUDFLARE_API_TOKEN: token,
     CLOUDFLARE_ACCOUNT_ID: account,
@@ -71,7 +76,8 @@ export const deploy = async (stage, env, source, request = fetch) => {
       /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(db),
   );
   assert.ok(/^https:\/\/parcel-tracker-preview\.[a-z0-9-]+\.workers\.dev$/u.test(origin));
-  const api = async (path, verb, payload) => {
+  const send = request ?? fetch;
+  const api = async (path, verb, payload, signal) => {
     assert.ok(typeof path === "string" && path.startsWith("/"));
     const method = z.enum(["GET", "POST", "PUT"]).default("GET").parse(verb);
     const body = z
@@ -82,10 +88,13 @@ export const deploy = async (stage, env, source, request = fetch) => {
     if (typeof body === "string") {
       headers["Content-Type"] = "application/json";
     }
-    const response = await request(
-      `https://api.cloudflare.com/client/v4/accounts/${account}${path}`,
-      { method, headers, body, redirect: "error" },
-    );
+    const response = await send(`https://api.cloudflare.com/client/v4/accounts/${account}${path}`, {
+      method,
+      headers,
+      body,
+      redirect: "error",
+      signal: z.instanceof(AbortSignal).optional().parse(signal) ?? null,
+    });
     assert.ok(response.ok, `Preview API failed: ${response.status}`);
     const json = envelope.parse(await response.json());
     assert.ok(json.success, "Preview API rejected operation");
@@ -95,20 +104,20 @@ export const deploy = async (stage, env, source, request = fetch) => {
   const database = `/d1/database/${db}`;
   const schedules = `${worker}/schedules`;
   const cron = "0 */3 * * *";
-  const checkSchedule = async () => {
+  const checkSchedule = async (signal) => {
     const { schedules: crons } =
       z
         .object({ schedules: z.array(z.object({ cron: text })).optional() })
-        .safeParse(await api(schedules)).data ?? {};
+        .safeParse(await api(schedules, "GET", undefined, signal)).data ?? {};
     assert.ok(
       Array.isArray(crons) && crons.length === 1 && crons[0]?.cron === cron,
       "Invalid preview schedule",
     );
   };
-  const checkBindings = async () => {
+  const checkBindings = async (signal) => {
     const { bindings } = z
       .object({ bindings: z.array(bindingSchema) })
-      .parse(await api(`${worker}/settings`));
+      .parse(await api(`${worker}/settings`, "GET", undefined, signal));
     assert.deepEqual(bindings.map((b) => b.name).toSorted(), [
       "AUTH_SECRET",
       "DB",
@@ -120,13 +129,27 @@ export const deploy = async (stage, env, source, request = fetch) => {
       binding("DB").id === db &&
         binding("DB").type === "d1" &&
         binding("ORIGIN").text === origin &&
+        binding("ORIGIN").type === "plain_text" &&
+        binding("REVISION").type === "plain_text" &&
         binding("AUTH_SECRET").type === "secret_text",
       "Invalid preview bindings",
     );
-    return binding("REVISION").text;
+    return text.regex(/^[a-f0-9]{40}$/u).parse(binding("REVISION").text);
   };
-  await checkBindings();
+  const activeVersion = async (signal) => {
+    const { deployments } = z
+      .object({ deployments: z.array(deployment).min(1) })
+      .parse(await api(`${worker}/deployments`, "GET", undefined, signal));
+    const [active] = deployments;
+    assert.ok(active);
+    const { versions } = active;
+    const [only] = versions;
+    assert.ok(versions.length === 1 && only?.percentage === 100, "Unexpected preview deployment");
+    return only.version_id;
+  };
+  const previousRevision = await checkBindings();
   await checkSchedule();
+  const previousVersion = await activeVersion();
   const info = z.object({ uuid: text, name: text }).parse(await api(database));
   assert.ok(info.uuid === db && info.name === name);
   await migrate(info.name, async (sql) => {
@@ -156,24 +179,29 @@ export const deploy = async (stage, env, source, request = fetch) => {
     new Blob([source], { type: "application/javascript+module" }),
     "worker.js",
   );
-  const result = z.object({ deployment_id: text }).parse(await api(worker, "PUT", form));
-  assert.equal(await checkBindings(), sha);
-  await checkSchedule();
-  const apiResult = z
-    .object({ deployments: z.array(deployment).min(1) })
-    .parse(await api(`${worker}/deployments`));
-  const [active] = apiResult.deployments;
-  assert.ok(active);
-  const { versions } = active;
-  assert.ok(
-    versions.length === 1 &&
-      versions[0].percentage === 100 &&
-      versions[0].version_id.replaceAll("-", "") === result.deployment_id.replaceAll("-", ""),
-    "Unexpected preview deployment",
-  );
-  const requestResult = await request(`${origin}/mcp`, { method: "POST", redirect: "error" });
+  const { deployment_id: uploaded } = z
+    .object({ deployment_id: versionId })
+    .parse(await api(worker, "PUT", form));
+  assert.notEqual(uploaded, previousVersion, "Upload did not identify a new version");
+  let lastRevision = previousRevision;
+  let lastVersion = previousVersion;
+  await waitForReadback(async (signal) => {
+    const revision = await checkBindings(signal);
+    if (revision !== sha && revision !== lastRevision) {
+      return { fatal: new Error("Unexpected preview revision") };
+    }
+    await checkSchedule(signal);
+    const version = await activeVersion(signal);
+    if (version !== uploaded && version !== lastVersion) {
+      return { fatal: new Error("Unexpected preview deployment") };
+    }
+    lastRevision = revision;
+    lastVersion = version;
+    return revision === sha && version === uploaded ? "ready" : "stale";
+  }, clock);
+  const requestResult = await send(`${origin}/mcp`, { method: "POST", redirect: "error" });
   assert.equal(requestResult.status, 401);
-  console.log("Verified preview", sha, versions[0].version_id);
+  console.log("Verified preview", sha, uploaded);
 };
 
 /**
