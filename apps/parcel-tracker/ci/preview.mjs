@@ -18,6 +18,37 @@ const deployment = z.object({
   versions: z.array(z.object({ version_id: text, percentage: z.number() })),
 });
 /**
+ * @param {Uint8Array} source - Exact bundle tested in verification.
+ * @param {string | undefined} expected - SHA-256 from a trusted verification job.
+ */
+export const verifyBundle = (source, expected) => {
+  assert.equal(
+    createHash("sha256").update(source).digest("hex"),
+    expected,
+    "Worker digest mismatch",
+  );
+};
+const assertContext = (stage, env) => {
+  const context = z
+    .object({
+      GITHUB_REPOSITORY: z.literal("cill-i-am/personal-apps"),
+      GITHUB_REF: z.literal("refs/heads/main"),
+      GITHUB_EVENT_NAME: z.literal("push"),
+      PARCEL_PREVIEW_ENABLED: z.literal("true"),
+      GITHUB_SHA: text.regex(/^[a-f0-9]{40}$/u),
+      TESTED_SHA: text,
+      MAIN_SHA: text,
+    })
+    .safeParse(env).data;
+  assert.ok(
+    stage === "preview" &&
+      context &&
+      context.GITHUB_SHA === context.TESTED_SHA &&
+      context.GITHUB_SHA === context.MAIN_SHA,
+    "Invalid preview context",
+  );
+};
+/**
  * @param {string} stage - Only the preview stage is valid.
  * @param {NodeJS.ProcessEnv} env - Caller-provided staging metadata and credentials.
  * @param {Uint8Array} source - Verified digest input.
@@ -31,13 +62,8 @@ export const deploy = async (stage, env, source, request = fetch) => {
     PREVIEW_ORIGIN: origin,
     GITHUB_SHA: sha,
   } = env;
-  assert.ok(
-    stage === "preview" &&
-      env.GITHUB_REPOSITORY === "cill-i-am/parcel-tracker" &&
-      env.GITHUB_REF === "refs/heads/main" &&
-      env.GITHUB_EVENT_NAME === "push",
-    "Invalid preview context",
-  );
+  assertContext(stage, env);
+  verifyBundle(source, env.TESTED_WORKER_SHA256);
   assert.ok(
     typeof token === "string" &&
       token.length > 0 &&
@@ -45,7 +71,6 @@ export const deploy = async (stage, env, source, request = fetch) => {
       /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u.test(db),
   );
   assert.ok(/^https:\/\/parcel-tracker-preview\.[a-z0-9-]+\.workers\.dev$/u.test(origin));
-  assert.match(sha, /^[a-f0-9]{40}$/u);
   const api = async (path, verb, payload) => {
     assert.ok(typeof path === "string" && path.startsWith("/"));
     const method = z.enum(["GET", "POST", "PUT"]).default("GET").parse(verb);
@@ -169,23 +194,8 @@ export const withPreviewStage = async (run) => {
     await app.finalize();
   }
 };
-/**
- * @param {Uint8Array} source - Exact bundle tested in verification.
- * @param {string | undefined} expected - SHA-256 from a trusted verification job.
- */
-export const verifyBundle = (source, expected) => {
-  assert.equal(
-    createHash("sha256").update(source).digest("hex"),
-    expected,
-    "Worker digest mismatch",
-  );
-};
 export const main = async () => {
-  assert.equal(
-    process.env.GITHUB_REPOSITORY,
-    "cill-i-am/parcel-tracker",
-    "Standalone deploy owner only",
-  );
+  assertContext("preview", process.env);
   const source = readFileSync(new URL("../dist/worker.js", import.meta.url));
   verifyBundle(source, process.env.TESTED_WORKER_SHA256);
   assert.equal(

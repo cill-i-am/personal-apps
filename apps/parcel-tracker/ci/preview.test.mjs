@@ -13,7 +13,11 @@ const env = {
   GITHUB_SHA: "b".repeat(40),
   GITHUB_EVENT_NAME: "push",
   GITHUB_REF: "refs/heads/main",
-  GITHUB_REPOSITORY: "cill-i-am/parcel-tracker",
+  GITHUB_REPOSITORY: "cill-i-am/personal-apps",
+  PARCEL_PREVIEW_ENABLED: "true",
+  TESTED_SHA: "b".repeat(40),
+  MAIN_SHA: "b".repeat(40),
+  TESTED_WORKER_SHA256: "450f0af4f4c1ecc4c7180f2e364c8a59bfed69dd350fb6b47bce8641c2a37786",
 };
 const api = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}`;
 const worker = `${api}/workers/scripts/${name}`;
@@ -186,12 +190,30 @@ await test("malformed PUT still counts as an attempt", async () => {
   assert.deepEqual(writes, [worker]);
 });
 
-await test("monorepo cannot become a second writer", async () => {
+await test("reject untrusted preview inputs before contacting the provider", async () => {
   const { calls, request } = mock("exact");
-  await assert.rejects(
-    deploy("preview", { ...env, GITHUB_REPOSITORY: "fixture/monorepo" }, source, request),
-    /Invalid preview context/u,
+  await Promise.all(
+    Array.from(
+      [
+        { GITHUB_REPOSITORY: "cill-i-am/parcel-tracker" },
+        { GITHUB_REPOSITORY: "fixture/personal-apps" },
+        { GITHUB_EVENT_NAME: "pull_request" },
+        { GITHUB_REF: "refs/heads/topic" },
+        { PARCEL_PREVIEW_ENABLED: undefined },
+        { PARCEL_PREVIEW_ENABLED: "false" },
+        { TESTED_SHA: "a".repeat(40) },
+        { MAIN_SHA: "a".repeat(40) },
+        { GITHUB_SHA: "main", TESTED_SHA: "main", MAIN_SHA: "main" },
+      ],
+      async (override) => {
+        await assert.rejects(
+          deploy("preview", { ...env, ...override }, source, request),
+          /Invalid preview context/u,
+        );
+      },
+    ),
   );
+  await assert.rejects(deploy("preview", env, Buffer.from("changed"), request), /digest mismatch/u);
   assert.deepEqual(calls, []);
 });
 await test("require the tested Worker digest", () => {
