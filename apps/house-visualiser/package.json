@@ -1,0 +1,35 @@
+{
+  "name": "@personal/house-visualiser",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --import tsx --test test/*.test.ts",
+    "check-types:native": "tsc --noEmit",
+    "test:worker": "node --import tsx --test test/worker.integration.ts",
+    "check": "tsrs -p tsconfig.json --noEmit",
+    "verify": "pnpm check && pnpm test && pnpm test:worker"
+  },
+  "dependencies": {
+    "@better-auth/passkey": "1.7.32",
+    "better-auth": "1.7.32",
+    "drizzle-orm": "0.45.4",
+    "effect": "4.2.1",
+    "hono": "5.0.5"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/sql": "2.0.0-beta.88",
+    "@cloudflare/workers-types": "5.20261210.1",
+    "@effect/platform-node": "4.2.1",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@types/node": "26.6.12",
+    "@xstate/test": "2.0.0-beta.7",
+    "alchemy": "2.0.0-beta.88",
+    "esbuild": "0.28.2",
+    "fast-check": "4.11.0",
+    "miniflare": "5.20261217.1",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "xstate": "6.0.0-beta.12"
+  }
+}
