@@ -462,3 +462,57 @@ await test("fanout replay preserves each recipient's independent first acknowled
     await rm(persistence, { recursive: true, force: true });
   }
 });
+
+await test("expired and unsubscribed callbacks leave the inbox live, renewal restores only new deliveries", async () => {
+  const persistence = await mkdtemp(path.join(tmpdir(), "board-expiry-"));
+  const mf = start(persistence);
+  let serial = 0;
+  try {
+    await mf.ready;
+    const storage = await mf.unsafeGetDurableObjectStorage("board-pilot", "Board", { name: "one" });
+    await property(
+      gen.int({ min: 0, max: 1 }),
+      gen.int({ min: 1, max: 10_000 }),
+      async (variant, elapsed) => {
+        serial += 1;
+        const actor = variant === 0 ? "actorB" : "actorC";
+        const client = `one-${actor}`;
+        const registration = await sub(mf, client);
+        const verified = rpcSuccess(Subscription, registration.body);
+        await storage.exec(
+          "UPDATE subscriptions SET expires_at=? WHERE id=?",
+          Date.now() - elapsed,
+          verified.id,
+        );
+        const send = async (phase: string) =>
+          await call(
+            mf,
+            "one-actorA",
+            "send_message",
+            note(`expiry-${serial}-${phase}`, "fixture", [actor]),
+          );
+        const deliveries = async (id: string) =>
+          await storage.exec("SELECT subscription FROM deliveries WHERE message=?", id);
+        const expired = await send("expired");
+        assert.deepEqual(await deliveries(expired.id), []);
+        const renewal = await sub(mf, client);
+        const renewed = rpcSuccess(Subscription, renewal.body);
+        assert.equal(renewed.id, verified.id);
+        const active = await send("active");
+        assert.deepEqual(await deliveries(active.id), [{ subscription: renewed.id }]);
+        const removed = await request(mf, client, "events/unsubscribe", { id: renewed.id });
+        assert.equal(removed.status, 200);
+        const stopped = await send("removed");
+        assert.deepEqual(await deliveries(stopped.id), []);
+        assert.deepEqual(await deliveries(expired.id), []);
+        const inbox = await call(mf, client, "list_inbox");
+        for (const item of [expired, active, stopped]) {
+          assert.ok(inbox.some((row) => row.id === item.id));
+        }
+      },
+    ).check({ name: "board-expiry", seed: 681, maxRuns: 8, failureDir: "none" });
+  } finally {
+    await mf.dispose();
+    await rm(persistence, { recursive: true, force: true });
+  }
+});
