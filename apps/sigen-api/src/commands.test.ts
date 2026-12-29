@@ -1,3 +1,5 @@
+import { gen, property } from "@anomaly/tear/pbt";
+import { propTest } from "@anomaly/tear/pbt/vitest";
 import type { SigenFailure } from "@personal/sigen";
 import { ControlOperation, EnabledOperations, StationId, failure } from "@personal/sigen";
 import { ControlChange, ControlSnapshot } from "@personal/sigen/controls";
@@ -93,7 +95,7 @@ const fixture = async (enabled = true) => {
         }),
       ),
     reconnect: () => {
-      currentConnection = "second-enrollment";
+      currentConnection = crypto.randomUUID();
     },
     service,
     setDispatchOutcome: (outcome: typeof dispatchOutcome) => {
@@ -387,3 +389,66 @@ describe("durable physical commands", () => {
     expect(f.dispatches()).toBe(0);
   });
 });
+
+const bookAction = gen.constantFrom("replace", "revoke", "reuse", "restart");
+
+propTest(
+  "grant replacement cannot revive queued approvals or erase ambiguous receipts",
+  { seed: 170_422, maxRuns: 40, failureDir: "none" },
+  property(gen.array(bookAction, { minLength: 1, maxLength: 6 }), async (steps) => {
+    const f = await fixture();
+    const first = await f.prepare();
+    await run(f.service.approveCommand(approvedInput(first, "always")));
+    f.setDispatchOutcome("ambiguous");
+    const receipt = await run(f.service.executeCommand(identity(first)));
+    expect(receipt.phase.status).toBe("outcome_unknown");
+    await run(
+      Effect.gen(function* grantTrace() {
+        for (const step of steps) {
+          const service = f.make();
+          const queued = yield* service.prepareCommand({
+            change,
+            commandId: crypto.randomUUID(),
+            stationId,
+          });
+          if (queued.phase.status !== "approved" || queued.phase.approval.kind !== "grant") {
+            throw new Error("Expected a queued grant approval");
+          }
+          const { grantId } = queued.phase.approval;
+          if (step === "replace" || step === "revoke") {
+            if (step === "replace") {
+              f.reconnect();
+            } else {
+              yield* service.revokeApproval({ grantId, stationId });
+            }
+            expect(yield* service.approvalGrants(stationId)).toEqual({ grants: [] });
+            const fresh = yield* service.prepareCommand({
+              change,
+              commandId: crypto.randomUUID(),
+              stationId,
+            });
+            expect(fresh.phase.status).toBe("prepared");
+            yield* service.approveCommand(approvedInput(fresh, "always"));
+            const result = yield* Effect.result(f.make().executeCommand(identity(queued)));
+            if (step === "replace") {
+              expect(result).toMatchObject({
+                success: { phase: { status: "rejected", reason: "AuthenticationRequired" } },
+              });
+            } else {
+              expect(result).toMatchObject({ failure: { reason: "ApprovalRequired" } });
+            }
+          } else {
+            if (step === "reuse") {
+              yield* service.approveCommand(approvedInput(queued, "always"));
+            }
+            expect(yield* f.make().approvalGrants(stationId)).toMatchObject({
+              grants: [{ grantId }],
+            });
+          }
+          expect(yield* f.make().getCommand(identity(first))).toEqual(receipt);
+          expect(f.dispatches()).toBe(1);
+        }
+      }),
+    );
+  }),
+);
