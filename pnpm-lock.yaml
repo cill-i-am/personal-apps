@@ -222,29 +222,29 @@ importers:
         version: 8.3.1(oxfmt@0.79.0)(oxlint@1.94.0(oxlint-tsgolint@7.0.2007))(prettier@3.10.3)
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/agent-board:
     dependencies:
       '@better-auth/mcp':
         specifier: 1.7.32
-        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
+        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
       '@better-auth/oauth-provider':
         specifier: 1.7.32
-        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
+        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
       '@better-auth/passkey':
         specifier: 1.7.32
-        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
+        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
       better-auth:
         specifier: 1.7.32
-        version: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       effect:
         specifier: 4.2.1
         version: 4.2.1
     devDependencies:
       '@anomaly/tear':
         specifier: 0.4.0
-        version: 0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@cloudflare/workers-types':
         specifier: 5.20261223.1
         version: 5.20261223.1
@@ -259,7 +259,7 @@ importers:
         version: link:../../packages/release-readback
       alchemy:
         specifier: 0.93.0
-        version: 0.93.0(@opentelemetry/api@1.9.1)(kysely@0.29.10)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261217.1)(wrangler@4.177.0(@types/node@24.12.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))
+        version: 0.93.0(@opentelemetry/api@1.9.1)(kysely@0.29.10)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261217.1)(wrangler@4.177.0(@types/node@24.12.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -268,19 +268,19 @@ importers:
         version: 5.20261217.1(@types/node@24.12.0)
       msw:
         specifier: 3.0.13
-        version: 3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   apps/house-visualiser:
     dependencies:
       '@better-auth/passkey':
         specifier: 1.7.32
-        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
+        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
       better-auth:
         specifier: 1.7.32
-        version: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10)
@@ -311,7 +311,7 @@ importers:
         version: 26.6.12
       '@xstate/test':
         specifier: 2.0.0-beta.7
-        version: 2.0.0-beta.7(effect@4.2.1)(fast-check@4.11.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(xstate@6.0.0-beta.12)(zod@4.6.7)
+        version: 2.0.0-beta.7(effect@4.2.1)(fast-check@4.11.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(xstate@6.0.0-beta.12)(zod@4.6.7)
       alchemy:
         specifier: 2.0.0-beta.88
         version: 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0)
@@ -338,10 +338,10 @@ importers:
     dependencies:
       '@better-auth/mcp':
         specifier: 1.7.32
-        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
+        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
       '@better-auth/passkey':
         specifier: 1.7.32
-        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
+        version: 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)
       '@cloudflare/workers-types':
         specifier: 5.20261223.1
         version: 5.20261223.1
@@ -362,7 +362,7 @@ importers:
         version: 2.6.0
       better-auth:
         specifier: 1.7.32
-        version: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10)
@@ -381,7 +381,7 @@ importers:
     devDependencies:
       '@anomaly/tear':
         specifier: 0.4.0
-        version: 0.4.0(effect@4.2.1)(typescript@5.9.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 0.4.0(effect@4.2.1)(typescript@5.9.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@personal-apps/release-readback':
         specifier: workspace:*
         version: link:../../packages/release-readback
@@ -393,10 +393,10 @@ importers:
         version: 24.19.5
       alchemy:
         specifier: 0.93.0
-        version: 0.93.0(@opentelemetry/api@1.9.1)(kysely@0.29.10)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261217.1)(wrangler@4.177.0(@types/node@24.19.5)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))
+        version: 0.93.0(@opentelemetry/api@1.9.1)(kysely@0.29.10)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261217.1)(wrangler@4.177.0(@types/node@24.19.5)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))
       apps:
         specifier: 0.0.1-beta.165
-        version: 0.0.1-beta.165(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))
+        version: 0.0.1-beta.165(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(graphql@16.15.0)
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
@@ -421,7 +421,7 @@ importers:
     devDependencies:
       '@anomaly/tear':
         specifier: 0.4.0
-        version: 0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@cloudflare/workers-types':
         specifier: 5.20261223.1
         version: 5.20261223.1
@@ -451,14 +451,14 @@ importers:
         version: 2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0)
       apps:
         specifier: 0.0.1-beta.141
-        version: 0.0.1-beta.141(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))
+        version: 0.0.1-beta.141(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(graphql@16.15.0)
       effect:
         specifier: 4.2.1
         version: 4.2.1
     devDependencies:
       '@anomaly/tear':
         specifier: 0.4.0
-        version: 0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@cloudflare/workers-types':
         specifier: 5.20261117.1
         version: 5.20261117.1
@@ -479,7 +479,56 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  apps/tesco:
+    dependencies:
+      '@alchemy.run/cloudflare':
+        specifier: 2.0.0-beta.87
+        version: 2.0.0-beta.87(patch_hash=89753c82ce7489b1e9560b7325b2cf528c65153a3eb7a26ddb237ea5ad3e96f0)(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(@types/node@24.12.0)(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@modelcontextprotocol/sdk':
+        specifier: 1.32.2
+        version: 1.32.2(supports-color@10.2.2)(zod@4.6.7)
+      '@personal-apps/native-http':
+        specifier: workspace:*
+        version: link:../../packages/native-http
+      alchemy:
+        specifier: 2.0.0-beta.87
+        version: 2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0)
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+      graphql:
+        specifier: 16.15.0
+        version: 16.15.0
+      set-cookie-parser:
+        specifier: 3.2.3
+        version: 3.2.3
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20261117.1
+        version: 5.20261117.1
+      '@effect/platform-node':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))
+      '@effect/vitest':
+        specifier: 4.2.1
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      '@types/node':
+        specifier: 24.12.0
+        version: 24.12.0
+      miniflare:
+        specifier: 5.20261117.0-beta
+        version: 5.20261117.0-beta(@types/node@24.12.0)
+      tsx:
+        specifier: 4.23.15
+        version: 4.23.15
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+      vitest:
+        specifier: 5.1.0
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   fixtures/api-probe:
     dependencies:
@@ -520,7 +569,7 @@ importers:
         version: 4.20260730.0
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   fixtures/mcp-probe:
     dependencies:
@@ -555,7 +604,7 @@ importers:
     devDependencies:
       '@anomaly/tear':
         specifier: 0.4.0
-        version: 0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+        version: 0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@types/node':
         specifier: 26.6.6
         version: 26.6.6
@@ -564,7 +613,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/transcription:
     dependencies:
@@ -577,7 +626,7 @@ importers:
         version: 7.0.2
       vitest:
         specifier: 5.1.0
-        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+        version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
 packages:
 
@@ -1337,6 +1386,12 @@ packages:
     version: 0.0.0
     peerDependencies:
       effect: 4.2.1
+
+  '@effect/vitest@4.2.1':
+    resolution: {integrity: sha512-7F/u/v1xbegPssiyTjGUzpFe2U0V/+jJ4I0KgPPjdc4HNHb35fDPJBWd57Ok8GdT2EDF9n8DIa6EHMcFCCFQfg==}
+    peerDependencies:
+      effect: 4.2.1
+      vitest: '>=5.0.0 <6.0.0'
 
   '@emnapi/core@1.11.2':
     resolution: {integrity: sha512-TC8MkTuZUtcTSiFeuC0ksCh9QIJ5+F21MvZ4Wn4ORfYaFJ/0dsiudv5tVkejgwZlwQ39jL9WWDe2lz8x0WglOA==}
@@ -4276,6 +4331,10 @@ packages:
   graceful-fs@4.2.12:
     resolution: {integrity: sha512-iuyGF2E4oafQfPsRrG2wtY2ILupMhvtdrhzrxB+0VcjsPpSPttpfYdjnGFGsTi5MaJFjI1jOKHPQ6UTbTj9TAw==}
 
+  graphql@16.15.0:
+    resolution: {integrity: sha512-32kz9FecohDiC/tgcViwnRXM7HFBVTPiW7pHO+DikKOI5KjhU/jNULOReXsrFqt2WAYbE9xFXsTffJw6iTO8qw==}
+    engines: {node: ^12.22.0 || ^14.16.0 || ^16.0.0 || >=17.0.0}
+
   has-flag@4.0.0:
     resolution: {integrity: sha512-EykJT/Q1KjTWctppgIAgfSO0tKVuZUjhgMr17kqTumMl6Afv3EISleU7qZUzoXDFTAHTDC4NOoG/ZxU3EvlMPQ==}
     engines: {node: '>=8'}
@@ -5459,6 +5518,12 @@ packages:
 
 snapshots:
 
+  '@alchemy.run/acme@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)':
+    dependencies:
+      '@distilled.cloud/acme': 1.0.0-rc.20(effect@4.2.1)
+      alchemy: 2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.1
+
   '@alchemy.run/acme@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)':
     dependencies:
       '@distilled.cloud/acme': 1.0.0-rc.20(effect@4.2.1)
@@ -5470,6 +5535,29 @@ snapshots:
       '@distilled.cloud/acme': 1.0.0-rc.23(effect@4.2.1)
       alchemy: 2.0.0-beta.88(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0)
       effect: 4.2.1
+
+  '@alchemy.run/cloudflare-runtime@2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(@types/node@24.12.0)(effect@4.2.1)(rolldown@1.2.16)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
+    dependencies:
+      '@alchemy.run/node-utils': 2.0.0-beta.87
+      '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261026.1)
+      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.2.1)
+      '@puppeteer/browsers': 3.3.3(yauzl@3.4.0)
+      capnp-es: 0.0.16(typescript@7.0.2)
+      effect: 4.2.1
+      magic-string: 0.30.21
+      mime: 4.1.2
+      sharp: 0.35.5(@types/node@24.12.0)
+      unenv: 2.0.0-rc.24
+      workerd: 1.20261026.1
+      yauzl: 3.4.0
+    optionalDependencies:
+      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))
+      rolldown: 1.2.16
+      vite: 8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
+    transitivePeerDependencies:
+      - '@types/node'
+      - proxy-agent
+      - typescript
 
   '@alchemy.run/cloudflare-runtime@2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(@types/node@26.6.6)(effect@4.2.1)(rolldown@1.2.16)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
@@ -5514,6 +5602,37 @@ snapshots:
       vite: 8.4.6(@types/node@26.6.12)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@types/node'
+      - proxy-agent
+      - typescript
+
+  '@alchemy.run/cloudflare@2.0.0-beta.87(patch_hash=89753c82ce7489b1e9560b7325b2cf528c65153a3eb7a26ddb237ea5ad3e96f0)(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(@types/node@24.12.0)(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
+    dependencies:
+      '@alchemy.run/acme': 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)
+      '@alchemy.run/cloudflare-runtime': 2.0.0-beta.87(@distilled.cloud/cloudflare@1.0.0-rc.20(effect@4.2.1))(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(@types/node@24.12.0)(effect@4.2.1)(rolldown@1.2.16)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@alchemy.run/docker': 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)
+      '@alchemy.run/sql': 2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)
+      '@distilled.cloud/aws': 1.0.0-rc.20(effect@4.2.1)
+      '@distilled.cloud/aws4signer': 1.0.0-rc.20(effect@4.2.1)
+      '@distilled.cloud/cloudflare': 1.0.0-rc.20(effect@4.2.1)
+      '@distilled.cloud/core': 1.0.0-rc.20(effect@4.2.1)
+      '@distilled.cloud/iceberg': 1.0.0-rc.20(effect@4.2.1)
+      '@effect/sql-d1': 4.2.2(effect@4.2.1)
+      alchemy: 2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.1
+      pathe: 2.0.3
+      picomatch: 4.0.7
+      rolldown: 1.2.16
+      tinyglobby: 0.2.17
+    optionalDependencies:
+      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))
+      vite: 8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
+    transitivePeerDependencies:
+      - '@effect/sql-libsql'
+      - '@effect/sql-mysql2'
+      - '@effect/sql-pg'
+      - '@types/node'
+      - mysql2
+      - pg
       - proxy-agent
       - typescript
 
@@ -5581,6 +5700,12 @@ snapshots:
       - proxy-agent
       - typescript
 
+  '@alchemy.run/docker@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)':
+    dependencies:
+      alchemy: 2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.1
+      rolldown: 1.2.16
+
   '@alchemy.run/docker@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)':
     dependencies:
       alchemy: 2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0)
@@ -5607,6 +5732,11 @@ snapshots:
   '@alchemy.run/sigil@0.1.0-alpha.4': {}
 
   '@alchemy.run/sigil@0.1.0-alpha.5': {}
+
+  '@alchemy.run/sql@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)':
+    dependencies:
+      alchemy: 2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0)
+      effect: 4.2.1
 
   '@alchemy.run/sql@2.0.0-beta.87(alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0))(effect@4.2.1)':
     dependencies:
@@ -5636,7 +5766,7 @@ snapshots:
   '@anomaly/tear-cli-win32-x64@0.4.0':
     optional: true
 
-  '@anomaly/tear@0.4.0(effect@4.2.1)(typescript@5.9.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@anomaly/tear@0.4.0(effect@4.2.1)(typescript@5.9.3)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
     optionalDependencies:
       '@anomaly/tear-cli-darwin-arm64': 0.4.0
       '@anomaly/tear-cli-darwin-x64': 0.4.0
@@ -5646,9 +5776,9 @@ snapshots:
       '@anomaly/tear-cli-win32-x64': 0.4.0
       effect: 4.2.1
       typescript: 5.9.3
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  '@anomaly/tear@0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@anomaly/tear@0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
     optionalDependencies:
       '@anomaly/tear-cli-darwin-arm64': 0.4.0
       '@anomaly/tear-cli-darwin-x64': 0.4.0
@@ -5658,9 +5788,9 @@ snapshots:
       '@anomaly/tear-cli-win32-x64': 0.4.0
       effect: 4.2.1
       typescript: 7.0.2
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  '@anomaly/tear@0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@anomaly/tear@0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
     optionalDependencies:
       '@anomaly/tear-cli-darwin-arm64': 0.4.0
       '@anomaly/tear-cli-darwin-x64': 0.4.0
@@ -5670,7 +5800,7 @@ snapshots:
       '@anomaly/tear-cli-win32-x64': 0.4.0
       effect: 4.2.1
       typescript: 7.0.2
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   '@aws-sdk/core@3.982.2':
     dependencies:
@@ -5895,22 +6025,22 @@ snapshots:
     optionalDependencies:
       kysely: 0.29.10
 
-  '@better-auth/mcp@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))':
+  '@better-auth/mcp@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))':
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
-      '@better-auth/oauth-provider': 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
-      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      '@better-auth/oauth-provider': 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
+      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       better-call: 1.4.6(zod@4.6.7)
       jose: 6.3.1
     transitivePeerDependencies:
       - '@better-auth/utils'
       - '@better-fetch/fetch'
 
-  '@better-auth/mcp@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))':
+  '@better-auth/mcp@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))':
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
-      '@better-auth/oauth-provider': 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
-      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      '@better-auth/oauth-provider': 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))
+      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       better-call: 1.4.6(zod@4.6.7)
       jose: 6.3.1
     transitivePeerDependencies:
@@ -5927,58 +6057,58 @@ snapshots:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.3
 
-  '@better-auth/oauth-provider@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))':
+  '@better-auth/oauth-provider@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))':
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.3
       '@better-fetch/fetch': 1.3.3
-      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       better-call: 1.4.6(zod@4.6.7)
       jose: 6.3.1
       zod: 4.6.7
 
-  '@better-auth/oauth-provider@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))':
+  '@better-auth/oauth-provider@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))':
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.3
       '@better-fetch/fetch': 1.3.3
-      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       better-call: 1.4.6(zod@4.6.7)
       jose: 6.3.1
       zod: 4.6.7
 
-  '@better-auth/passkey@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
+  '@better-auth/passkey@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.3
       '@better-fetch/fetch': 1.3.3
       '@simplewebauthn/browser': 13.3.0
       '@simplewebauthn/server': 13.3.3
-      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       better-call: 1.4.6(zod@4.6.7)
       nanostores: 1.5.5
       zod: 4.6.7
 
-  '@better-auth/passkey@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
+  '@better-auth/passkey@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.3
       '@better-fetch/fetch': 1.3.3
       '@simplewebauthn/browser': 13.3.0
       '@simplewebauthn/server': 13.3.3
-      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       better-call: 1.4.6(zod@4.6.7)
       nanostores: 1.5.5
       zod: 4.6.7
 
-  '@better-auth/passkey@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
+  '@better-auth/passkey@1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))))(better-call@1.4.6(zod@4.6.7))(nanostores@1.5.5)':
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/utils': 0.5.3
       '@better-fetch/fetch': 1.3.3
       '@simplewebauthn/browser': 13.3.0
       '@simplewebauthn/server': 13.3.3
-      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      better-auth: 1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       better-call: 1.4.6(zod@4.6.7)
       nanostores: 1.5.5
       zod: 4.6.7
@@ -6126,23 +6256,23 @@ snapshots:
 
   '@cloudflare/workers-types@5.20261223.1': {}
 
-  '@cloudflare/workers-utils@0.67.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@cloudflare/workers-utils@0.67.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       chalk: 5.3.0
       dotenv: 16.3.1
       undici: 8.13.1
     optionalDependencies:
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
-  '@cloudflare/workers-utils@0.67.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
+  '@cloudflare/workers-utils@0.67.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
       chalk: 5.3.0
       dotenv: 16.3.1
       undici: 8.13.1
     optionalDependencies:
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   '@cspotcode/source-map-support@0.8.1':
     dependencies:
@@ -6249,6 +6379,11 @@ snapshots:
   '@effect/ui@https://pkg.pr.new/Effect-TS/ui/@effect/ui@7bff56b(effect@4.2.1)':
     dependencies:
       effect: 4.2.1
+
+  '@effect/vitest@4.2.1(effect@4.2.1)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
+    dependencies:
+      effect: 4.2.1
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   '@emnapi/core@1.11.2':
     dependencies:
@@ -7740,46 +7875,46 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@vitest/mocker@5.1.0(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.0(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.0
       estree-walker: 3.0.3
       magic-string: 1.5.3
     optionalDependencies:
-      msw: 3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      msw: 3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       vite: 8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@vitest/mocker@5.1.0(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.0(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.0
       estree-walker: 3.0.3
       magic-string: 1.5.3
     optionalDependencies:
-      msw: 3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      msw: 3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       vite: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
     optional: true
 
-  '@vitest/mocker@5.1.0(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
+  '@vitest/mocker@5.1.0(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))':
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@vitest/spy': 5.1.0
       estree-walker: 3.0.3
       magic-string: 1.5.3
     optionalDependencies:
-      msw: 3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      msw: 3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       vite: 8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
 
   '@vitest/spy@5.1.0': {}
 
-  '@xstate/test@2.0.0-beta.7(effect@4.2.1)(fast-check@4.11.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(xstate@6.0.0-beta.12)(zod@4.6.7)':
+  '@xstate/test@2.0.0-beta.7(effect@4.2.1)(fast-check@4.11.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(xstate@6.0.0-beta.12)(zod@4.6.7)':
     dependencies:
       xstate: 6.0.0-beta.12
     optionalDependencies:
       effect: 4.2.1
       fast-check: 4.11.0
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       zod: 4.6.7
 
   accepts@2.0.0:
@@ -7800,7 +7935,7 @@ snapshots:
       json-schema-traverse: 1.0.0
       require-from-string: 2.0.2
 
-  alchemy@0.93.0(@opentelemetry/api@1.9.1)(kysely@0.29.10)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261217.1)(wrangler@4.177.0(@types/node@24.12.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))):
+  alchemy@0.93.0(@opentelemetry/api@1.9.1)(kysely@0.29.10)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261217.1)(wrangler@4.177.0(@types/node@24.12.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))):
     dependencies:
       '@aws-sdk/credential-providers': 3.1197.0
       '@cloudflare/unenv-preset': 2.7.7(unenv@2.0.0-rc.21)(workerd@1.20261217.1)
@@ -7829,7 +7964,7 @@ snapshots:
       proper-lockfile: 4.1.2
       signal-exit: 4.1.0
       unenv: 2.0.0-rc.21
-      wrangler: 4.177.0(@types/node@24.12.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      wrangler: 4.177.0(@types/node@24.12.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       ws: 8.23.0
       yaml: 2.9.1
     optionalDependencies:
@@ -7867,7 +8002,7 @@ snapshots:
       - utf-8-validate
       - workerd
 
-  alchemy@0.93.0(@opentelemetry/api@1.9.1)(kysely@0.29.10)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261217.1)(wrangler@4.177.0(@types/node@24.19.5)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))):
+  alchemy@0.93.0(@opentelemetry/api@1.9.1)(kysely@0.29.10)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(workerd@1.20261217.1)(wrangler@4.177.0(@types/node@24.19.5)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))):
     dependencies:
       '@aws-sdk/credential-providers': 3.1197.0
       '@cloudflare/unenv-preset': 2.7.7(unenv@2.0.0-rc.21)(workerd@1.20261217.1)
@@ -7896,7 +8031,7 @@ snapshots:
       proper-lockfile: 4.1.2
       signal-exit: 4.1.0
       unenv: 2.0.0-rc.21
-      wrangler: 4.177.0(@types/node@24.19.5)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      wrangler: 4.177.0(@types/node@24.19.5)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       ws: 8.23.0
       yaml: 2.9.1
     optionalDependencies:
@@ -7933,6 +8068,26 @@ snapshots:
       - sqlite3
       - utf-8-validate
       - workerd
+
+  alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0):
+    dependencies:
+      '@alchemy.run/node-utils': 2.0.0-beta.87
+      '@alchemy.run/sigil': 0.1.0-alpha.4
+      capnweb: 0.12.0
+      effect: 4.2.1
+      fflate: 0.8.4
+      pathe: 2.0.3
+      picomatch: 4.0.7
+      rolldown: 1.2.16
+      tinyglobby: 0.2.17
+      yaml: 2.9.1
+    optionalDependencies:
+      '@effect/platform-node': 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1))
+      vite: 8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
+      ws: 8.23.0
+    transitivePeerDependencies:
+      - '@types/react'
+      - react-devtools-core
 
   alchemy@2.0.0-beta.87(@effect/platform-node@4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.9.1)))(effect@4.2.1)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))(ws@8.23.0):
     dependencies:
@@ -7992,19 +8147,21 @@ snapshots:
 
   anynum@1.0.1: {}
 
-  apps@0.0.1-beta.141(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7)):
+  apps@0.0.1-beta.141(@modelcontextprotocol/sdk@1.32.2(supports-color@10.2.2)(zod@4.6.7))(graphql@16.15.0):
     dependencies:
       '@cloudflare/workers-types': 5.20260729.1
       effect: 4.2.1
     optionalDependencies:
       '@modelcontextprotocol/sdk': 1.32.2(supports-color@10.2.2)(zod@4.6.7)
+      graphql: 16.15.0
 
-  apps@0.0.1-beta.165(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7)):
+  apps@0.0.1-beta.165(@modelcontextprotocol/sdk@1.32.3(supports-color@10.2.2)(zod@4.6.7))(graphql@16.15.0):
     dependencies:
       '@cloudflare/workers-types': 5.20260729.1
       effect: 4.2.1
     optionalDependencies:
       '@modelcontextprotocol/sdk': 1.32.3(supports-color@10.2.2)(zod@4.6.7)
+      graphql: 16.15.0
 
   asn1js@3.1.0:
     dependencies:
@@ -8020,7 +8177,7 @@ snapshots:
 
   before-after-hook@3.0.2: {}
 
-  better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
+  better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/drizzle-adapter': 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))
@@ -8041,11 +8198,11 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       drizzle-orm: 0.45.4(@cloudflare/workers-types@5.20261210.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10)
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
+  better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/drizzle-adapter': 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))
@@ -8066,11 +8223,11 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       drizzle-orm: 0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10)
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
-  better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
+  better-auth@1.7.32(@opentelemetry/api@1.9.1)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
     dependencies:
       '@better-auth/core': 1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5)
       '@better-auth/drizzle-adapter': 1.7.32(@better-auth/core@1.7.32(@better-auth/utils@0.5.3)(@better-fetch/fetch@1.3.3)(@opentelemetry/api@1.9.1)(better-call@1.4.6(zod@4.6.7))(jose@6.3.1)(kysely@0.29.10)(nanostores@1.5.5))(@better-auth/utils@0.5.3)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10))
@@ -8091,7 +8248,7 @@ snapshots:
       zod: 4.6.7
     optionalDependencies:
       drizzle-orm: 0.45.4(@cloudflare/workers-types@5.20261223.1)(@opentelemetry/api@1.9.1)(kysely@0.29.10)
-      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
     transitivePeerDependencies:
       - '@opentelemetry/api'
 
@@ -8601,6 +8758,8 @@ snapshots:
 
   graceful-fs@4.2.12: {}
 
+  graphql@16.15.0: {}
+
   has-flag@4.0.0: {}
 
   has-symbols@1.1.0: {}
@@ -8838,6 +8997,19 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
+  miniflare@5.20261117.0-beta(@types/node@24.12.0):
+    dependencies:
+      '@cspotcode/source-map-support': 0.8.1
+      sharp: 0.35.5(@types/node@24.12.0)
+      undici: 7.30.1
+      workerd: 1.20261117.1
+      ws: 8.21.0
+      youch: 4.1.0-beta.10
+    transitivePeerDependencies:
+      - '@types/node'
+      - bufferutil
+      - utf-8-validate
+
   miniflare@5.20261117.0-beta(@types/node@26.6.6):
     dependencies:
       '@cspotcode/source-map-support': 0.8.1
@@ -8916,7 +9088,7 @@ snapshots:
 
   ms@2.1.3: {}
 
-  msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
+  msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@inquirer/confirm': 6.4.2(@types/node@24.12.0)
       '@msw/url': 0.1.3
@@ -8931,13 +9103,14 @@ snapshots:
       until-async: 3.0.3
       yargs: 18.2.1
     optionalDependencies:
+      graphql: 16.15.0
       typescript: 7.0.2
       vite: 8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
     transitivePeerDependencies:
       - '@types/node'
       - supports-color
 
-  msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
+  msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@inquirer/confirm': 6.4.2(@types/node@24.19.5)
       '@msw/url': 0.1.3
@@ -8952,6 +9125,7 @@ snapshots:
       until-async: 3.0.3
       yargs: 18.2.1
     optionalDependencies:
+      graphql: 16.15.0
       typescript: 5.9.3
       vite: 8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
     transitivePeerDependencies:
@@ -8959,7 +9133,7 @@ snapshots:
       - supports-color
     optional: true
 
-  msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
+  msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@inquirer/confirm': 6.4.2(@types/node@26.6.6)
       '@msw/url': 0.1.3
@@ -8974,6 +9148,7 @@ snapshots:
       until-async: 3.0.3
       yargs: 18.2.1
     optionalDependencies:
+      graphql: 16.15.0
       typescript: 7.0.2
       vite: 8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)
     transitivePeerDependencies:
@@ -9893,10 +10068,10 @@ snapshots:
       tsx: 4.23.15
       yaml: 2.9.1
 
-  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.0(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.0(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -9915,10 +10090,10 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.0(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.0(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -9938,10 +10113,10 @@ snapshots:
       - msw
     optional: true
 
-  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
+  vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)):
     dependencies:
       '@types/chai': 5.2.3
-      '@vitest/mocker': 5.1.0(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+      '@vitest/mocker': 5.1.0(msw@3.0.13(@types/node@26.6.6)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
       chai: 6.3.0
       es-module-lexer: 2.3.2
       expect-type: 1.4.0
@@ -10008,12 +10183,12 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261217.1
       '@cloudflare/workerd-windows-64': 1.20261217.1
 
-  wrangler@4.177.0(@types/node@24.12.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
+  wrangler@4.177.0(@types/node@24.12.0)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261217.1)
       '@cloudflare/workers-types': 5.20261217.1
-      '@cloudflare/workers-utils': 0.67.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      '@cloudflare/workers-utils': 0.67.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@cspotcode/source-map-support': 0.8.1
       '@types/yargs': 17.0.24
       devtools-protocol: 0.0.1182435
@@ -10032,12 +10207,12 @@ snapshots:
       - utf-8-validate
       - vitest
 
-  wrangler@4.177.0(@types/node@24.19.5)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
+  wrangler@4.177.0(@types/node@24.19.5)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261217.1)
       '@cloudflare/workers-types': 5.20261217.1
-      '@cloudflare/workers-utils': 0.67.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
+      '@cloudflare/workers-utils': 0.67.1(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(graphql@16.15.0)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@cspotcode/source-map-support': 0.8.1
       '@types/yargs': 17.0.24
       devtools-protocol: 0.0.1182435
