@@ -4,6 +4,7 @@ import { Clock, Effect, Redacted, Schema, Stream } from "effect";
 import { HttpBody, HttpClient } from "effect/http";
 import { parseSetCookie } from "set-cookie-parser";
 
+import type { OAuthTokensExpiryTimeValue } from "../auth/auth.model.js";
 import { TescoAuthorizationValue } from "../auth/auth.model.js";
 import {
   cookieHeaderFor,
@@ -47,6 +48,9 @@ const unbase64 = (value: string) => Uint8Array.from(Buffer.from(value, "base64")
 const storageFailure = () => new TescoSessionFailure({ reason: "storage" });
 const authenticationFailure = () => new TescoSessionFailure({ reason: "authentication" });
 const invalidInput = () => new TescoSessionFailure({ reason: "invalid_input" });
+
+const requiresFreshCredentials = (expiry: OAuthTokensExpiryTimeValue, now: number) =>
+  expiry.AccessToken <= now + TescoRefreshSkewMs || expiry.RefreshToken <= now;
 
 const withRenewal = (
   record: TescoSessionRecordValue,
@@ -274,7 +278,7 @@ export const makeTescoSessionService = <R>(
               if (
                 !tokenChanged ||
                 !refreshCookieChanged ||
-                expiry.AccessToken <= refreshedAt + TescoRefreshSkewMs ||
+                requiresFreshCredentials(expiry, refreshedAt) ||
                 expiry.AccessToken <= initial.accessTokenExpiresAt
               ) {
                 return yield* authenticationFailure();
@@ -352,7 +356,7 @@ export const makeTescoSessionService = <R>(
             try: () => tokenExpiry(credentials.cookies),
           });
           const now = yield* Clock.currentTimeMillis;
-          if (expiry.AccessToken <= now + TescoRefreshSkewMs || expiry.RefreshToken <= now) {
+          if (requiresFreshCredentials(expiry, now)) {
             return yield* invalidInput();
           }
           const accessCookie = sessionCookie(credentials.cookies, "OAuth.AccessToken");

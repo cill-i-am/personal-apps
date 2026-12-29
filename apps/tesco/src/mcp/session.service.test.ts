@@ -16,11 +16,11 @@ const cookie = (name: string, value: string, path = "/") => ({
   secure: true,
   value,
 });
-const expiryValue = (now: number) =>
+const expiryValue = (now: number, lifetime = 2_592_000_000) =>
   encodeURIComponent(
     JSON.stringify({
       AccessToken: now + 3_600_000,
-      RefreshToken: now + 2_592_000_000,
+      RefreshToken: now + lifetime,
     }),
   );
 const credentials = (now: number) =>
@@ -38,7 +38,7 @@ const credentials = (now: number) =>
     userAgent: "Mozilla/5.0 (Tesco test browser)",
   });
 
-const fixture = (failCycle = 0, externalRedirect = false) => {
+const fixture = (failCycle = 0, externalRedirect = false, renewalLifetime = 2_592_000_000) => {
   let record: TescoSessionRecordValue = {
     needsReauthentication: false,
     session: null,
@@ -107,7 +107,7 @@ const fixture = (failCycle = 0, externalRedirect = false) => {
         );
         headers.append(
           "set-cookie",
-          `OAuth.TokensExpiryTime=${expiryValue(now)}; Path=/; Domain=.tesco.ie; Secure`,
+          `OAuth.TokensExpiryTime=${expiryValue(now, renewalLifetime)}; Path=/; Domain=.tesco.ie; Secure`,
         );
 
         headers.set("set-cookie", headers.getSetCookie().join(", "));
@@ -212,6 +212,24 @@ describe("durable Tesco session lifecycle", () => {
           expect(JSON.stringify(renewals)).not.toContain("fake-");
         }
       }),
+  );
+
+  it.effect("rejects rotated credentials whose refresh token has already expired", () =>
+    Effect.gen(function* rejectExpiredRotation() {
+      for (const lifetime of [-1, 0]) {
+        const now = Date.now();
+        yield* TestClock.setTime(now);
+        const app = fixture(0, false, lifetime);
+        const service = yield* app.make;
+        yield* service.enroll(credentials(now));
+        yield* TestClock.setTime(app.requiredAlarmAt);
+        expect(Exit.isFailure(yield* Effect.exit(service.onAlarm))).toBe(true);
+        expect(app.record.needsReauthentication).toBe(true);
+        expect(app.record.session).toBeNull();
+        expect(app.alarmAt).toBeNull();
+        expect((yield* service.renewalHistory).map((item) => item.result)).toEqual(["failed"]);
+      }
+    }),
   );
 
   it.effect("stops and erases the session when a subsequent refresh is rejected", () =>
