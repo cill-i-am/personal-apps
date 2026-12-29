@@ -64,7 +64,20 @@ const row = {
   resourceType: "Cloudflare.Worker",
 } as const;
 
+const objectBinding = {
+  type: "durable_object_namespace",
+  name: spec.namespaceBinding,
+  className: spec.namespaceBinding,
+};
+const limitBinding = { type: "ratelimit", ...spec.limiter };
+const objectNode = {
+  action: "noop",
+  sid: spec.namespaceBinding,
+  data: { bindings: [objectBinding] },
+};
+const limitNode = { action: "noop", sid: spec.limiter.name, data: { bindings: [limitBinding] } };
 const owner = {
+  bindings: [objectNode, limitNode],
   action: "update",
   props,
   state: {
@@ -444,5 +457,45 @@ describe("live Worker checks", () => {
     expect(() => {
       requirePublished({ ...published, apiUrl: "https://other.invalid" }, spec, previous, version);
     }).toThrow();
+  });
+});
+
+describe("native Worker binding preflight", () => {
+  it.each(
+    [
+      [],
+      [objectNode, objectNode],
+      [objectNode, { ...limitNode, action: "update" }],
+      [
+        objectNode,
+        { ...limitNode, data: { bindings: [{ ...limitBinding, namespaceId: "99999" }] } },
+      ],
+      [
+        objectNode,
+        {
+          ...limitNode,
+          data: { bindings: [{ ...limitBinding, simple: { limit: 31, period: 60 } }] },
+        },
+      ],
+      [objectNode, { ...limitNode, data: { bindings: [limitBinding, objectBinding] } }],
+      [
+        limitNode,
+        { ...objectNode, data: { bindings: [{ ...objectBinding, className: "Foreign" }] } },
+      ],
+      [
+        limitNode,
+        { ...objectNode, data: { bindings: [{ ...objectBinding, scriptName: "foreign" }] } },
+      ],
+      [
+        limitNode,
+        { ...objectNode, data: { bindings: [{ ...objectBinding, transferredFrom: ["foreign"] }] } },
+      ],
+      [
+        limitNode,
+        { ...objectNode, data: { bindings: [{ ...objectBinding, renamedFrom: ["former"] }] } },
+      ],
+    ].map((bindings) => ({ bindings })),
+  )("rejects a native binding mismatch even with projected no-ops", ({ bindings }) => {
+    expectRejectedOwner({ ...owner, bindings });
   });
 });

@@ -78,7 +78,32 @@ const WorkerUpdate = Schema.Struct({
   workersDev: Schema.Literal(true),
 });
 
+const NativeLimiter = Schema.Struct({
+  bindings: Schema.Tuple([
+    Schema.Struct({
+      type: Schema.Literal("ratelimit"),
+      name: Schema.Literal("SIGEN_OWNER_LIMIT"),
+      namespaceId: Schema.String,
+      simple: Schema.Struct({ limit: Schema.Literal(30), period: Schema.Literal(60) }),
+    }),
+  ]),
+});
+const NativeObject = Schema.Struct({
+  bindings: Schema.Tuple([
+    Schema.Struct({
+      type: Schema.Literal("durable_object_namespace"),
+      name: Schema.Literal("SigenAccountObject"),
+      className: Schema.Literal("SigenAccountObject"),
+      scriptName: Schema.optional(Schema.Undefined),
+      hostNamespace: Schema.optional(Schema.Undefined),
+      transferredFrom: Schema.optional(Schema.Undefined),
+    }),
+  ]),
+});
 const ExistingOwner = Schema.Struct({
+  bindings: Schema.Array(
+    Schema.Struct({ action: Schema.Literal("noop"), sid: Schema.String, data: Schema.Unknown }),
+  ),
   action: Schema.Literals(["noop", "update"]),
   adopting: Schema.optional(Schema.Boolean),
   props: Schema.optional(Schema.Unknown),
@@ -131,6 +156,22 @@ const requireWorkerRow = (plan: ReleasePlan, target: Target) => {
   return row;
 };
 
+export const requireNativeBindings = (
+  bindings: readonly { readonly sid: string; readonly data: unknown }[],
+  namespaceId: string,
+) => {
+  const native = new Map(bindings.map(({ sid, data }) => [sid, data]));
+  if (bindings.length !== 2 || native.size !== 2) {
+    throw new Error("Expected exactly two native Sigen bindings.");
+  }
+  const options = { onExcessProperty: "error" } as const;
+  Schema.decodeUnknownSync(NativeObject)(native.get("SigenAccountObject"), options);
+  const limiter = Schema.decodeUnknownSync(NativeLimiter)(native.get("SIGEN_OWNER_LIMIT"), options);
+  if (limiter.bindings[0].namespaceId !== namespaceId) {
+    throw new Error("Native rate-limit namespace mismatch.");
+  }
+};
+
 export const requireSafePlan = (
   plan: ReleasePlan,
   target: Target,
@@ -146,6 +187,7 @@ export const requireSafePlan = (
   ) {
     throw new Error("Production Worker ownership is missing, unsettled, or subject to migration.");
   }
+  requireNativeBindings(resource.bindings, target.limiter.namespaceId);
   const { attr } = resource.state;
   if (
     attr.accountId !== accountId ||
