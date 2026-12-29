@@ -51,6 +51,7 @@ export const checkSource = (file: string, source: string) => {
               ['import { z } from "zod";', 'import { Data } from "effect";'].includes(
                 node.getText(),
               )) ||
+            (file === "mail.ts" && node.getText() === 'import type { Data } from "effect";') ||
             (file === "mail.ts" && node.getText() === 'import { Predicate } from "effect";') ||
             (/^\.{1,2}\//u.test(specifier) && !local.startsWith("..") && local.endsWith(".ts")),
           `${file} imports ${specifier}`,

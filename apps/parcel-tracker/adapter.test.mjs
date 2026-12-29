@@ -39,6 +39,11 @@ await test("network confined to Gmail GET in entrypoint", () => {
     }
   }
 });
+await test("mail window state imports Data only as a type", () => {
+  assert.throws(() => {
+    checkSource("mail.ts", 'import { Data } from "effect";');
+  }, assert.AssertionError);
+});
 await test("nested helpers cannot alias or import network access", () => {
   for (const source of [
     "const send = globalThis.fetch; send(url);",
