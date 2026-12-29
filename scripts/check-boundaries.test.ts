@@ -10,7 +10,7 @@ interface FixtureUnit {
   name: string;
   deps: Record<string, string>;
   source: string;
-  exports?: Record<string, string>;
+  exports?: Record<string, unknown>;
 }
 
 const runBoundaryFixture = (
@@ -168,3 +168,182 @@ it("rejects the pinned third-party expression in any unrelated file", () => {
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("Unresolved dynamic import");
 });
+
+const conditionalHelper = (target: unknown, source = "export const value = 2;") => ({
+  ...helper(source),
+  exports: { "./public": target },
+});
+
+const conditionalTarget = {
+  types: "./dist/index.d.ts",
+  import: "./dist/index.js",
+  require: "./dist/index.js",
+};
+
+it("accepts a declared subpath with literal types, import and require conditions", () => {
+  expect(
+    runBoundaryFixture('import "@sample/helpers/public";', { "@sample/helpers": "workspace:*" }, [
+      conditionalHelper(conditionalTarget),
+    ]).status,
+  ).toBe(0);
+});
+
+it.each([
+  { types: "./dist/index.d.ts", import: "./dist/*" },
+  { types: "./dist/index.d.ts", import: "../other.ts" },
+  { import: "./dist/../private.ts" },
+  { import: "./dist/%2e%2e/private.ts" },
+  { import: "./node_modules/other/index.js" },
+  { import: "./dist/NODE_MODULES/index.js" },
+  { import: ".//other.ts" },
+  { import: "./dist/./other.ts" },
+  { import: "./dist/index.js?query" },
+  { import: "./dist/index.js#fragment" },
+  { import: "./dist/index.js", secret: "./dist/secret.js" },
+  { import: "./dist/index.js", "./nested": "./dist/secret.js" },
+  { import: { types: "./dist/index.d.ts" } },
+  { types: "./dist/index.d.ts" },
+  { require: "./dist/index.js" },
+  { import: null },
+  { import: 123 },
+  {},
+  null,
+])("rejects malformed or unsafe conditional export %j", (target) => {
+  const result = runBoundaryFixture(
+    'import "@sample/helpers/public";',
+    { "@sample/helpers": "workspace:*" },
+    [conditionalHelper(target)],
+  );
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("declared package export");
+});
+
+it("does not grant access to undeclared private subpaths via a public conditional export", () => {
+  const result = runBoundaryFixture(
+    'import "@sample/helpers/dist/index.js";',
+    { "@sample/helpers": "workspace:*" },
+    [conditionalHelper(conditionalTarget)],
+  );
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("declared package export");
+});
+
+it("does not grant private self-import access through a conditional export", () => {
+  const result = runBoundaryFixture("export const value = 1;", {}, [
+    conditionalHelper(conditionalTarget, 'import "@sample/helpers/private";'),
+  ]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("declared package export");
+});
+
+it("rejects a cycle involving a conditional subpath", () => {
+  const result = runBoundaryFixture(
+    'import "@sample/helpers/public";',
+    { "@sample/helpers": "workspace:*" },
+    [
+      {
+        ...conditionalHelper(conditionalTarget, 'import "@sample/shared";'),
+        deps: { "@sample/shared": "workspace:*" },
+      },
+    ],
+  );
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("package dependency cycle:");
+});
+
+it("rejects an app-to-app conditional subpath import", () => {
+  const result = runBoundaryFixture("export const value = 1;", {}, [
+    {
+      path: "apps/third",
+      name: "@sample/third",
+      deps: { "@sample/fourth": "workspace:*" },
+      source: 'import "@sample/fourth/public";',
+    },
+    {
+      path: "apps/fourth",
+      name: "@sample/fourth",
+      deps: {},
+      exports: { "./public": conditionalTarget },
+      source: "export const value = 3;",
+    },
+  ]);
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("forbidden dependency direction");
+  expect(result.stderr).not.toContain("declared package export");
+});
+
+it("rejects conditional alternatives expressed as an array", () => {
+  const result = runBoundaryFixture(
+    'import "@sample/helpers/public";',
+    { "@sample/helpers": "workspace:*" },
+    [conditionalHelper(["./dist/index.js"])],
+  );
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("declared package export");
+});
+
+it("accepts a literal default branch without accepting undeclared private targets", () => {
+  const result = runBoundaryFixture(
+    'import "@sample/helpers/public";',
+    { "@sample/helpers": "workspace:*" },
+    [conditionalHelper({ types: "./dist/index.d.ts", default: "./dist/index.js" })],
+  );
+  expect(result.status).toBe(0);
+});
+
+it.each([
+  { ".": { types: "./dist/index.d.ts" } },
+  { ".": { require: "./dist/index.cjs" } },
+  { "./public": conditionalTarget },
+  { ".": { import: "../other/private.js" } },
+])("rejects a bare import without an ESM root %o", (exports) => {
+  const result = runBoundaryFixture(
+    'import "@sample/helpers";',
+    { "@sample/helpers": "workspace:*" },
+    [{ ...helper("export const value = 3;"), exports }],
+  );
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain("declared package export");
+});
+it("permits an explicit root that supports ESM", () => {
+  const result = runBoundaryFixture(
+    'import "@sample/helpers";',
+    { "@sample/helpers": "workspace:*" },
+    [{ ...helper("export const value = 3;"), exports: { ".": conditionalTarget } }],
+  );
+  expect(result.status).toBe(0);
+});
+
+it.each(["@sample/helpers", "@sample/helpers/public"])(
+  "rejects mixed condition and subpath keys for %s",
+  (specifier) => {
+    const result = runBoundaryFixture(
+      `import "${specifier}";`,
+      { "@sample/helpers": "workspace:*" },
+      [
+        {
+          ...helper("export const value = 3;"),
+          exports: {
+            ".": conditionalTarget,
+            "./public": conditionalTarget,
+            import: "./dist/index.js",
+          },
+        },
+      ],
+    );
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("declared package export");
+  },
+);
+
+it.each([{ import: "./dist/index.js" }, { default: "./dist/index.js" }])(
+  "accepts conditional root shorthand %o",
+  (exports) => {
+    const result = runBoundaryFixture(
+      'import "@sample/helpers";',
+      { "@sample/helpers": "workspace:*" },
+      [{ ...helper("export const value = 3;"), exports }],
+    );
+    expect(result.status).toBe(0);
+  },
+);

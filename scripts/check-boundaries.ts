@@ -6,15 +6,34 @@ import { parseSync } from "oxc-parser";
 const categories = ["apps", "packages", "fixtures"] as const;
 type Category = (typeof categories)[number];
 
-const isExplicitExportTarget = (target: unknown): target is string =>
+const isExplicitRelativePath = (target: unknown): target is string =>
   typeof target === "string" &&
   target.startsWith("./") &&
-  !target.includes("*") &&
-  !target.includes("\\") &&
+  !/[*\\%?#]/u.test(target) &&
+  !target.includes("\u0000") &&
   !target
     .split("/")
     .slice(1)
-    .some((part) => part === ".." || part === "node_modules");
+    .some((part) => ["", ".", "..", "node_modules"].includes(part.toLowerCase()));
+
+const supportedExportConditions = new Set(["types", "import", "require", "default"]);
+
+const isExplicitExportTarget = (target: unknown) => {
+  if (isExplicitRelativePath(target)) {
+    return true;
+  }
+  if (typeof target !== "object" || target === null || Array.isArray(target)) {
+    return false;
+  }
+  const entries = Object.entries(target);
+  return (
+    (Object.hasOwn(target, "import") || Object.hasOwn(target, "default")) &&
+    entries.every(
+      ([condition, value]: [string, unknown]) =>
+        supportedExportConditions.has(condition) && isExplicitRelativePath(value),
+    )
+  );
+};
 
 const readManifest = (path: string) => {
   const value: unknown = JSON.parse(readFileSync(path, "utf-8"));
@@ -32,15 +51,21 @@ const readManifest = (path: string) => {
     return typeof entry === "object" && entry !== null ? Object.keys(entry) : [];
   });
   const exports: unknown = Object.getOwnPropertyDescriptor(value, "exports")?.value;
-  const publicSubpaths = new Set(
-    typeof exports === "object" && exports !== null && !Array.isArray(exports)
-      ? Object.entries(exports).flatMap(([key, target]: [string, unknown]) =>
-          key.startsWith("./") && !key.includes("*") && isExplicitExportTarget(target)
-            ? [key.slice(1)]
-            : [],
-        )
-      : [],
-  );
+  const publicSubpaths = new Set<string>();
+  if (exports === undefined || isExplicitExportTarget(exports)) {
+    publicSubpaths.add("");
+  } else if (
+    typeof exports === "object" &&
+    exports !== null &&
+    !Array.isArray(exports) &&
+    Object.keys(exports).every((key) => key.startsWith("."))
+  ) {
+    for (const [key, target] of Object.entries(exports)) {
+      if ((key === "." || isExplicitRelativePath(key)) && isExplicitExportTarget(target)) {
+        publicSubpaths.add(key.slice(1));
+      }
+    }
+  }
   return { name: value.name, dependencies: new Set(deps), publicSubpaths };
 };
 
@@ -180,7 +205,7 @@ export const checkWorkspace = (root: string) => {
         if (target === undefined) {
           continue;
         }
-        if (name !== target.name && !target.publicSubpaths.has(name.slice(target.name.length))) {
+        if (!target.publicSubpaths.has(name.slice(target.name.length))) {
           findings.push(`${location}: import through declared package export`);
         }
         if (target.name === unit.name) {
