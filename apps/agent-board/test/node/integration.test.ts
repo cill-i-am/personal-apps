@@ -516,3 +516,45 @@ await test("expired and unsubscribed callbacks leave the inbox live, renewal res
     await rm(persistence, { recursive: true, force: true });
   }
 });
+
+await test("task replay, expired lease and same-holder token rotation through MCP", async () => {
+  const persistence = await mkdtemp(path.join(tmpdir(), "board-lease-"));
+  const mf = start(persistence);
+  let serial = 0;
+  try {
+    await mf.ready;
+    const storage = await mf.unsafeGetDurableObjectStorage("board-pilot", "Board", { name: "one" });
+    await property(
+      gen.int({ min: 0, max: 1 }),
+      gen.int({ min: 10_000, max: 300_000 }),
+      async (mode, leaseMs) => {
+        serial += 1;
+        const worker = mode === 0 ? "one-actorB" : "one-actorC";
+        const rival = mode === 0 ? "one-actorC" : "one-actorB";
+        const input = note(`lease-${serial}`, "synthetic task", ["actorB", "actorC"], {
+          kind: "task",
+        });
+        const { id } = await call(mf, "one-actorA", "send_message", input);
+        const firstLease = await call(mf, worker, "claim_task", { id, leaseMs });
+        assert.deepEqual(await call(mf, "one-actorA", "send_message", input), {
+          id,
+          repeated: true,
+        });
+        await denied(mf, "one-actorA", "send_message", { ...input, kind: "note" }, 409);
+        await denied(mf, rival, "claim_task", { id, leaseMs }, 409);
+        await storage.exec("UPDATE tasks SET until=0 WHERE message=?", id);
+        const renewed = await call(mf, worker, "claim_task", { id, leaseMs });
+        assert.notEqual(firstLease.token, renewed.token);
+        await denied(mf, worker, "complete_task", { id, token: firstLease.token }, 409);
+        await denied(mf, rival, "complete_task", { id, token: renewed.token }, 409);
+        assert.deepEqual(await call(mf, worker, "complete_task", { id, token: renewed.token }), {
+          complete: true,
+        });
+        await denied(mf, worker, "claim_task", { id, leaseMs }, 409);
+      },
+    ).check({ name: "board-lease", seed: 777, maxRuns: 8, failureDir: "none" });
+  } finally {
+    await mf.dispose();
+    await rm(persistence, { recursive: true, force: true });
+  }
+});

@@ -7,6 +7,8 @@ import type {
 } from "@cloudflare/workers-types";
 import { DurableObject } from "cloudflare:workers";
 import { acknowledge, nextWakeup, verifiedUntil } from "./recipient.ts";
+import { decideSend, decideTask } from "./message.ts";
+import type { StoredTask, TaskCommand } from "./message.ts";
 import { transition } from "./delivery.ts";
 import type { Delivery } from "./delivery.ts";
 import { Schema } from "effect";
@@ -168,32 +170,7 @@ interface AttachmentRow {
   object_key: string;
   size: number;
 }
-interface TaskRow {
-  [key: string]: SqlStorageValue;
-  state: string;
-  holder: string | null;
-  token: string | null;
-  until: number | null;
-}
-type TaskState =
-  | { state: "ready" }
-  | { state: "claimed"; holder: string; token: string; until: number }
-  | { state: "complete" };
-const taskState: (row: TaskRow) => TaskState = (row) => {
-  if (row.state === "complete") {
-    return { state: "complete" };
-  }
-  if (
-    row.state === "claimed" &&
-    row.holder !== null &&
-    row.token !== null &&
-    row.until !== null &&
-    row.until > Date.now()
-  ) {
-    return { state: "claimed", holder: row.holder, token: row.token, until: row.until };
-  }
-  return { state: "ready" };
-};
+type TaskRow = StoredTask & Record<string, SqlStorageValue>;
 export const toolCatalog = (recipientActors: readonly string[]) => [
   {
     name: "send_message",
@@ -350,7 +327,6 @@ export class Board extends DurableObject<BoardEnv> {
       attachments,
       kind: input.kind,
     };
-    const fingerprint = JSON.stringify(messageFingerprint);
     const result = this.ctx.storage.transactionSync(() => {
       const [existing] = this.sql
         .exec<{ id: string; fingerprint: string }>(
@@ -359,18 +335,12 @@ export class Board extends DurableObject<BoardEnv> {
           input.key,
         )
         .toArray();
-      if (existing) {
-        const oldBroadcast =
-          input.topic === "all-agents" &&
-          existing.fingerprint ===
-            JSON.stringify({
-              ...messageFingerprint,
-              recipients: [...recipients, "intruder"].toSorted(),
-            });
-        if (existing.fingerprint !== fingerprint && !oldBroadcast) {
-          reject(409, "idempotency key already used");
-        }
-        return { id: existing.id, repeated: true };
+      const decision = decideSend(existing, messageFingerprint);
+      if (decision._tag === "Conflict") {
+        return reject(409, "idempotency key already used");
+      }
+      if (decision._tag === "Replay") {
+        return { id: decision.id, repeated: true };
       }
       if (input.replyTo !== undefined) {
         this.accessible(actor, input.replyTo);
@@ -394,7 +364,7 @@ export class Board extends DurableObject<BoardEnv> {
         id,
         actor,
         input.key,
-        fingerprint,
+        decision.fingerprint,
         input.text,
         input.topic ?? null,
         input.replyTo ?? null,
@@ -470,63 +440,45 @@ export class Board extends DurableObject<BoardEnv> {
     }
     return { id, title: file.title, text: await bytes.text() };
   }
-  private claim(actor: Actor, input: typeof Claim.Type) {
-    if (!Number.isInteger(input.leaseMs) || input.leaseMs < 100 || input.leaseMs > 300_000) {
+  private task(id: string, command: TaskCommand) {
+    if (
+      command._tag === "Claim" &&
+      (!Number.isInteger(command.leaseMs) || command.leaseMs < 100 || command.leaseMs > 300_000)
+    ) {
       return reject(400, "invalid lease");
     }
     return this.ctx.storage.transactionSync(() => {
       if (
         !this.sql
-          .exec("SELECT message FROM recipients WHERE message=? AND actor=?", input.id, actor)
+          .exec("SELECT message FROM recipients WHERE message=? AND actor=?", id, command.actor)
           .toArray()[0]
       ) {
         return reject(404, "task not found");
       }
-      const [row] = this.sql
-        .exec<TaskRow>("SELECT * FROM tasks WHERE message=?", input.id)
-        .toArray();
+      const [row] = this.sql.exec<TaskRow>("SELECT * FROM tasks WHERE message=?", id).toArray();
       if (!row) {
         return reject(404, "task not found");
       }
-      if (taskState(row).state !== "ready") {
-        return reject(409, "task unavailable");
+      const decision = decideTask(row, command, Date.now());
+      if (decision._tag === "Reject") {
+        return reject(409, decision.reason);
       }
-      const token = crypto.randomUUID();
-      const until = Date.now() + input.leaseMs;
-      this.sql.exec(
-        "UPDATE tasks SET state=?,holder=?,token=?,until=? WHERE message=?",
-        "claimed",
-        actor,
-        token,
-        until,
-        input.id,
-      );
-      return { token, until };
-    });
-  }
-  private complete(actor: Actor, input: typeof Complete.Type) {
-    return this.ctx.storage.transactionSync(() => {
-      if (
-        !this.sql
-          .exec("SELECT message FROM recipients WHERE message=? AND actor=?", input.id, actor)
-          .toArray()[0]
-      ) {
-        return reject(404, "task not found");
-      }
-      const [row] = this.sql
-        .exec<TaskRow>("SELECT * FROM tasks WHERE message=?", input.id)
-        .toArray();
-      if (!row) {
-        return reject(404, "task not found");
-      }
-      const state = taskState(row);
-      if (state.state !== "claimed" || state.holder !== actor || state.token !== input.token) {
-        return reject(409, "lease lost");
+      if (decision._tag === "Grant") {
+        const token = crypto.randomUUID();
+        this.sql.exec(
+          "UPDATE tasks SET state=?,holder=?,token=?,until=? WHERE message=?",
+          "claimed",
+          decision.holder,
+          token,
+          decision.until,
+          id,
+        );
+        return { token, until: decision.until };
       }
       this.sql.exec(
         "UPDATE tasks SET state=?,holder=NULL,token=NULL,until=NULL WHERE message=?",
         "complete",
-        input.id,
+        id,
       );
       return { complete: true };
     });
@@ -811,11 +763,13 @@ export class Board extends DurableObject<BoardEnv> {
             break;
           }
           case "claim_task": {
-            result = this.claim(identity.actor, decode(Claim, args));
+            const { id, leaseMs } = decode(Claim, args);
+            result = this.task(id, { _tag: "Claim", actor: identity.actor, leaseMs });
             break;
           }
           case "complete_task": {
-            result = this.complete(identity.actor, decode(Complete, args));
+            const { id, token } = decode(Complete, args);
+            result = this.task(id, { _tag: "Complete", actor: identity.actor, token });
             break;
           }
           default: {
