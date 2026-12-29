@@ -518,3 +518,26 @@ await test("malformed nested message retains the retry window", async (t) => {
     /Incomplete message/u,
   );
 });
+
+await test("confirmed delivery persists one matching notice across replay", async (t) => {
+  const original = add([], manual);
+  const { read, sync } = ledger(t, [original]);
+  const delivery = single(message("delivered", 0, "Delivery confirmation"));
+  await sync(delivery);
+  const first = await read();
+  const event = first.rows[0]?.events.find((e) => e.status === "delivered");
+  assert.ok(event);
+  assert.deepEqual(first.outbox, [
+    {
+      id: event.id,
+      parcel: original.id,
+      kind: "parcel.status_changed",
+      status: "delivered",
+      at: event.at,
+    },
+  ]);
+  await sync(delivery);
+  const replay = await read();
+  assert.deepEqual(replay.outbox, first.outbox);
+  assert.deepEqual(replay.rows, first.rows);
+});
