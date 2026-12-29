@@ -90,13 +90,8 @@ const serve = async (request: Request, env: Env, tenant: string, write: boolean)
             inputSchema: z.object({ key: z.string().regex(/^[0-9a-f]{64}$/u) }),
           },
           async ({ key }) => {
-            const { book, version } = await store.load();
-            if (!book.state.review[key]) {
+            if (!(await store.dismiss(key))) {
               return fail("Unknown exception");
-            }
-            if (!book.dismissed.includes(key)) {
-              book.dismissed.push(key);
-              await store.save(book, version);
             }
             return await board();
           },

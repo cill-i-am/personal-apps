@@ -425,11 +425,34 @@ const isPart = (raw: unknown): raw is Part => {
     (parts === undefined || (Array.isArray(parts) && parts.every(isPart)))
   );
 };
+type Evidence = Data.TaggedEnum<{
+  Unseen: { key: string };
+  Applied: { when: number };
+  Review: Flag;
+}>;
+export const evidence = (state: State, key: string) => {
+  const flag = state.review[key];
+  if (flag) {
+    return { ...flag, _tag: "Review" } satisfies Evidence;
+  }
+  const when = state.seen[key];
+  return (
+    when === undefined ? { _tag: "Unseen", key } : { _tag: "Applied", when }
+  ) satisfies Evidence;
+};
+type Unseen = Extract<Evidence, { _tag: "Unseen" }>;
+const classify = (pending: Unseen, when: number, reason: string | null) => ({
+  key: pending.key,
+  outcome: (reason !== null && reason !== ""
+    ? { _tag: "Review", when, reason }
+    : { _tag: "Applied", when }) satisfies Evidence,
+});
 const collect = async (ids: Set<string>, state: State, get: Get, start: number, end: number) => {
-  const pending: { key: string; m: Message; ms: number }[] = [];
+  const pending: { item: Unseen; m: Message; ms: number }[] = [];
   const read = async (id: string) => {
     const key = await fingerprint(id);
-    if (state.seen[key] !== undefined || state.review[key]) {
+    const item = evidence(state, key);
+    if (item._tag !== "Unseen") {
       return;
     }
     const raw = await get(`${base}/${id}?format=full&fields=id,internalDate,payload`);
@@ -449,7 +472,7 @@ const collect = async (ids: Set<string>, state: State, get: Get, start: number, 
     if (ms < start * 1000 || ms >= end * 1000) {
       return;
     }
-    pending.push({ key, m, ms });
+    pending.push({ item, m, ms });
   };
   const remaining = ids.values();
   const readRemaining: () => Promise<void> = async () => {
@@ -482,7 +505,7 @@ export const sync = async (rows: Parcel[], state: State, get: Get, rules: Rules,
   const pending = await collect(ids, state, get, start, end);
   let flagged = 0;
   let processed = 0;
-  for (const { key, m, ms } of pending) {
+  for (const { item, m, ms } of pending) {
     const copy = structuredClone(rows);
     let reason;
     try {
@@ -504,13 +527,14 @@ export const sync = async (rows: Parcel[], state: State, get: Get, rules: Rules,
       }
       reason = "validation_conflict";
     }
-    if (reason !== null && reason !== "") {
-      state.review[key] = { when: Math.floor(ms / 1000), reason };
+    const { key, outcome } = classify(item, Math.floor(ms / 1000), reason);
+    if (outcome._tag === "Review") {
+      state.review[key] = { when: outcome.when, reason: outcome.reason };
       flagged += 1;
     } else {
       rows.splice(0, rows.length, ...copy);
     }
-    state.seen[key] = Math.floor(ms / 1000);
+    state.seen[key] = outcome.when;
     processed += 1;
   }
   state.through = transitionWindow.Complete(checkpoint(state), end).through;
