@@ -64,6 +64,8 @@ const env = {
 };
 const path = `https://api.cloudflare.com/client/v4/accounts/${account}`;
 const target = `${path}/workers/scripts/${worker}`;
+const exportsTarget = `${path}/workers/workers/${worker}/versions`;
+const boardExports = { Board: { type: "durable-object", storage: "sqlite" } };
 const uploadTarget = `${target}?bindings_inherit=strict`;
 const databasePath = `${path}/d1/database/${dbId}`;
 const runtime = {
@@ -106,6 +108,7 @@ const initialBindings: FixtureBinding[] = [
 const respond = (result: unknown) => Response.json({ success: true, result });
 const Metadata = Schema.Struct({
   main_module: Schema.String,
+  exports: Schema.Record(Schema.String, Schema.Unknown),
   compatibility_date: Schema.String,
   compatibility_flags: Schema.Array(Schema.String),
   usage_model: Schema.String,
@@ -210,6 +213,7 @@ const fixture = (mode = "ok") => {
     const raw: unknown = JSON.parse(await metadata.text());
     const parsed = Schema.decodeUnknownSync(Metadata)(raw);
     assert.equal(parsed.main_module, "hosted.mjs");
+    assert.deepEqual(parsed.exports, boardExports);
     assert.deepEqual(parsed.keep_bindings, ["secret_text"]);
     assert.ok(
       raw !== null && typeof raw === "object" && !("migrations" in raw) && !("routes" in raw),
@@ -290,6 +294,17 @@ const fixture = (mode = "ok") => {
         },
       ],
     });
+  const answerExports = (input: string) => {
+    const effectiveVersion = laggedVersion() ? initialVersion : active;
+    assert.equal(input, `${exportsTarget}/${effectiveVersion}`);
+    return respond({
+      id: effectiveVersion,
+      exports:
+        mode === "export-drift" || (mode === "post-export-drift" && post())
+          ? { Board: { type: "durable-object", storage: "legacy-kv" } }
+          : boardExports,
+    });
+  };
   const handle = async (request: Request) => {
     const input = request.url;
     const { method } = request;
@@ -315,6 +330,9 @@ const fixture = (mode = "ok") => {
     }
     if (input === `${target}/deployments`) {
       return answerDeployments();
+    }
+    if (input.startsWith(`${exportsTarget}/`)) {
+      return answerExports(input);
     }
     if (input === `${target}/versions?per_page=1`) {
       return respond({ items: [{ id: mode === "newer-draft" ? foreignVersion : active }] });
@@ -379,6 +397,7 @@ await Promise.all(
     "journal-drift",
     "untrusted",
     "newer-draft",
+    "export-drift",
   ].map(async (mode) => {
     await test(`Board refuses ${mode} before upload`, async (t) => {
       const fake = fixture(mode);
@@ -483,6 +502,7 @@ await Promise.all(
     "same-ack",
     "post-schema-drift",
     "post-journal-drift",
+    "post-export-drift",
     "settings-regression",
     "version-regression",
   ].map(async (mode) => {

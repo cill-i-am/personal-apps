@@ -72,6 +72,7 @@ const envelope = Schema.Struct({ success: Schema.Boolean, result: Schema.Unknown
 const authSchemaSql =
   "SELECT type,name,sql FROM sqlite_master WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%' ORDER BY type,name";
 const journalSql = "SELECT name,hash FROM __alchemy_migrations ORDER BY id";
+const boardExports = { Board: { type: "durable-object", storage: "sqlite" } };
 const authSecrets = ["BETTER_AUTH_SECRET", "OWNER_ENROLLMENT_SECRET"];
 const alchemyBindings = [
   "ALCHEMY_CLOUDFLARE_ACCOUNT_ID",
@@ -409,6 +410,24 @@ export const deploy = async (
       registry,
       account,
     );
+    const declared = checked(
+      Schema.Struct({ id: text, exports: Schema.Record(text, Schema.Unknown) }),
+      await read(`/workers/workers/${config.workerName}/versions/${versionId}`),
+      "Invalid Board declarative exports metadata",
+    );
+    assert.equal(declared.id, versionId, "Board declarative exports version drift");
+    const expectedExport = Schema.Struct({
+      Board: Schema.Struct({
+        type: Schema.Literal("durable-object"),
+        storage: Schema.Literal("sqlite"),
+      }),
+    });
+    assert.ok(
+      Schema.is(expectedExport)(declared.exports) &&
+        Object.keys(declared.exports).length === 1 &&
+        Object.keys(declared.exports.Board).length === 2,
+      "Unexpected Board Durable Object export",
+    );
     const subdomain = checked(
       Schema.Struct({ enabled: Schema.Boolean, previews_enabled: Schema.Boolean }),
       await read(`${worker}/subdomain`),
@@ -500,6 +519,7 @@ export const deploy = async (
     }));
   const metadata = {
     main_module: "hosted.mjs",
+    exports: boardExports,
     compatibility_date: before.settings.compatibility_date,
     compatibility_flags: before.settings.compatibility_flags,
     usage_model: before.settings.usage_model,
