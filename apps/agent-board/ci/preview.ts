@@ -335,28 +335,41 @@ export const deploy = async (
     body?: string | FormData,
     signal?: AbortSignal,
   ) => {
+    const headers = {
+      Authorization: `Bearer ${token}`,
+      ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}),
+    };
+    const response = await fetch(
+      `https://api.cloudflare.com/client/v4/accounts/${account}${path}`,
+      {
+        method,
+        headers,
+        ...(body === undefined ? {} : { body }),
+        ...(signal === undefined ? {} : { signal }),
+        redirect: "error",
+      },
+    ).catch(() => {
+      throw new Error(`Board provider ${method} transport failed`);
+    });
+    let payload: unknown;
     try {
-      const headers = {
-        Authorization: `Bearer ${token}`,
-        ...(typeof body === "string" ? { "Content-Type": "application/json" } : {}),
-      };
-      const response = await fetch(
-        `https://api.cloudflare.com/client/v4/accounts/${account}${path}`,
-        {
-          method,
-          headers,
-          ...(body === undefined ? {} : { body }),
-          ...(signal === undefined ? {} : { signal }),
-          redirect: "error",
-        },
-      );
-      assert.ok(response.ok, "Provider request rejected");
-      const result = checked(envelope, await response.json(), "Invalid Board provider response");
-      assert.ok(result.success, "Board provider rejected operation");
-      return result.result;
+      payload = await response.json();
     } catch {
-      throw new Error(`Board provider ${method} failed`);
+      throw new Error(`Board provider ${method} invalid JSON (HTTP ${response.status})`);
     }
+    const errorEnvelope = Schema.Struct({
+      errors: Schema.Array(Schema.Struct({ code: Schema.Number })),
+    });
+    if (!response.ok || !Schema.is(envelope)(payload) || !payload.success) {
+      const codes = Schema.is(errorEnvelope)(payload)
+        ? payload.errors
+            .map(({ code }) => code)
+            .slice(0, 5)
+            .join(",")
+        : "";
+      throw new Error(`Board provider ${method} failed (HTTP ${response.status}; codes ${codes})`);
+    }
+    return payload.result;
   };
   const worker = `/workers/scripts/${config.workerName}`;
   const database = `/d1/database/${config.authDatabaseId}`;
@@ -468,6 +481,15 @@ export const deploy = async (
         bindingFingerprint(current.settings.bindings),
     "Board changed during preflight",
   );
+  const newest = checked(
+    Schema.Struct({ items: Schema.Array(Schema.Struct({ id: text })) }),
+    await api(`${worker}/versions?per_page=1`),
+    "Invalid Board latest version metadata",
+  );
+  assert.ok(
+    newest.items.length === 1 && newest.items[0]?.id === current.versionId,
+    "Board latest version differs from the verified active version",
+  );
   const form = new FormData();
   const preservedText = plainNames
     .filter((key) => key !== "REVISION")
@@ -488,14 +510,11 @@ export const deploy = async (
     keep_bindings: ["secret_text"],
     bindings: [
       ...preservedText,
-      { name: "AUTH_DB", type: "d1", database_id: config.authDatabaseId },
-      {
-        name: "BOARD",
-        type: "durable_object_namespace",
-        class_name: "Board",
-        namespace_id: config.boardNamespaceId,
-      },
-      { name: "FILES", type: "r2_bucket", bucket_name: config.attachmentBucket },
+      ...["AUTH_DB", "BOARD", "FILES"].map((name) => ({
+        name,
+        type: "inherit",
+        version_id: "latest",
+      })),
       { name: "REVISION", type: "plain_text", text: sha },
       { name: "BOARD_ACTORS", type: "secret_text", text: JSON.stringify(registry) },
     ],
@@ -508,7 +527,7 @@ export const deploy = async (
   );
   const upload = checked(
     Schema.Struct({ deployment_id: text }),
-    await api(worker, "PUT", form),
+    await api(`${worker}?bindings_inherit=strict`, "PUT", form),
     "Invalid Board upload response",
   );
   const uploaded = versionKey(upload.deployment_id);

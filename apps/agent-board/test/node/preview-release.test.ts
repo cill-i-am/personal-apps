@@ -64,6 +64,7 @@ const env = {
 };
 const path = `https://api.cloudflare.com/client/v4/accounts/${account}`;
 const target = `${path}/workers/scripts/${worker}`;
+const uploadTarget = `${target}?bindings_inherit=strict`;
 const databasePath = `${path}/d1/database/${dbId}`;
 const runtime = {
   compatibility_date: "2026-12-17",
@@ -115,10 +116,7 @@ const Metadata = Schema.Struct({
       name: Schema.String,
       type: Schema.String,
       text: Schema.optional(Schema.String),
-      database_id: Schema.optional(Schema.String),
-      namespace_id: Schema.optional(Schema.String),
-      class_name: Schema.optional(Schema.String),
-      bucket_name: Schema.optional(Schema.String),
+      version_id: Schema.optional(Schema.String),
     }),
   ),
 });
@@ -203,7 +201,7 @@ const fixture = (mode = "ok") => {
     ]);
   };
   const upload = async (request: Request) => {
-    assert.ok(request.url === target && request.method === "PUT");
+    assert.ok(request.url === uploadTarget && request.method === "PUT");
     const form = await request.formData();
     writes.push(request.url);
     const metadata = form.get("metadata");
@@ -220,10 +218,22 @@ const fixture = (mode = "ok") => {
       parsed.bindings.find((item) => item.name === "BOARD_ACTORS")?.text,
       JSON.stringify(registry),
     );
-    assert.equal(parsed.bindings.find((item) => item.name === "BOARD")?.namespace_id, namespace);
-    assert.equal(parsed.bindings.find((item) => item.name === "BOARD")?.class_name, "Board");
-    assert.equal(parsed.bindings.find((item) => item.name === "AUTH_DB")?.database_id, dbId);
-    assert.equal(parsed.bindings.find((item) => item.name === "FILES")?.bucket_name, bucket);
+    for (const name of ["AUTH_DB", "BOARD", "FILES"]) {
+      assert.deepEqual(
+        parsed.bindings.find((item) => item.name === name),
+        {
+          name,
+          type: "inherit",
+          version_id: "latest",
+        },
+      );
+    }
+    if (mode === "rejected-upload") {
+      return Response.json(
+        { success: false, errors: [{ code: 10_021, message: "private fixture value" }] },
+        { status: 400 },
+      );
+    }
     assert.equal(parsed.bindings.find((item) => item.name === "REVISION")?.text, sha);
     assert.ok(
       !parsed.bindings.some((item) =>
@@ -306,6 +316,9 @@ const fixture = (mode = "ok") => {
     if (input === `${target}/deployments`) {
       return answerDeployments();
     }
+    if (input === `${target}/versions?per_page=1`) {
+      return respond({ items: [{ id: mode === "newer-draft" ? foreignVersion : active }] });
+    }
     if (input.startsWith(`${target}/versions/`)) {
       return answerVersion(input);
     }
@@ -336,7 +349,7 @@ await test("Board verifies private registry and exact existing metadata, preserv
     fake.server.close();
   });
   await deploy("preview", env, source);
-  assert.deepEqual(fake.writes, [target]);
+  assert.deepEqual(fake.writes, [uploadTarget]);
   assert.ok(
     fake.calls.includes(`GET ${target}/versions/${initialVersion}`) &&
       fake.calls.includes(`GET ${target}/versions/${nextVersion}`),
@@ -350,7 +363,7 @@ await test("an established Board can release only a trusted ancestor revision", 
     fake.server.close();
   });
   await deploy("preview", env, source, (previous, next) => previous === prior && next === sha);
-  assert.deepEqual(fake.writes, [target]);
+  assert.deepEqual(fake.writes, [uploadTarget]);
 });
 await Promise.all(
   [
@@ -365,6 +378,7 @@ await Promise.all(
     "schema-drift",
     "journal-drift",
     "untrusted",
+    "newer-draft",
   ].map(async (mode) => {
     await test(`Board refuses ${mode} before upload`, async (t) => {
       const fake = fixture(mode);
@@ -407,7 +421,7 @@ await Promise.all(
         fake.server.close();
       });
       await assert.rejects(deploy("preview", env, source));
-      assert.deepEqual(fake.writes, [target]);
+      assert.deepEqual(fake.writes, [uploadTarget]);
     });
   }),
 );
@@ -436,7 +450,7 @@ await Promise.all(
       });
       const elapsed = elapsedClock();
       await deploy("preview", env, source, undefined, elapsed.clock);
-      assert.deepEqual(fake.writes, [target]);
+      assert.deepEqual(fake.writes, [uploadTarget]);
       assert.deepEqual(elapsed.sleeps, [500]);
       assert.equal(fake.calls.filter((call) => call === `POST ${databasePath}/query`).length, 4);
       assert.equal(fake.calls.filter((call) => call === `POST ${origin}/mcp`).length, 1);
@@ -451,7 +465,7 @@ await test("Board stops after six stale reads and one PUT", async (t) => {
   });
   const elapsed = elapsedClock();
   await assert.rejects(deploy("preview", env, source, undefined, elapsed.clock), /timed out/u);
-  assert.deepEqual(fake.writes, [target]);
+  assert.deepEqual(fake.writes, [uploadTarget]);
   assert.deepEqual(elapsed.sleeps, [500, 1000, 2000, 4000, 8000]);
   assert.equal(fake.calls.filter((call) => call === `GET ${target}/settings`).length, 8);
   assert.equal(fake.calls.filter((call) => call === `POST ${databasePath}/query`).length, 2);
@@ -480,12 +494,25 @@ await Promise.all(
       });
       const elapsed = elapsedClock();
       await assert.rejects(deploy("preview", env, source, undefined, elapsed.clock));
-      assert.deepEqual(fake.writes, [target]);
+      assert.deepEqual(fake.writes, [uploadTarget]);
       assert.deepEqual(elapsed.sleeps, mode.endsWith("regression") ? [500] : []);
       assert.ok(!fake.calls.includes(`POST ${origin}/mcp`));
     });
   }),
 );
+await test("Board reports only provider status and numeric error codes on a rejected upload", async (t) => {
+  const fake = fixture("rejected-upload");
+  fake.server.listen({ onUnhandledFrame: "error" });
+  t.after(() => {
+    fake.server.close();
+  });
+  await assert.rejects(
+    deploy("preview", env, source),
+    new Error("Board provider PUT failed (HTTP 400; codes 10021)"),
+  );
+  assert.deepEqual(fake.writes, [uploadTarget]);
+  assert.ok(!fake.calls.includes(`POST ${origin}/mcp`));
+});
 await test("Board Alchemy scope is isolated preview only", async () => {
   await withPreviewStage(async (stage) => {
     assert.equal(stage, "preview");
