@@ -6,6 +6,7 @@ import type {
   SqlStorageValue,
 } from "@cloudflare/workers-types";
 import { DurableObject } from "cloudflare:workers";
+import { acknowledge, nextWakeup, verifiedUntil } from "./recipient.ts";
 import { transition } from "./delivery.ts";
 import type { Delivery } from "./delivery.ts";
 import { Schema } from "effect";
@@ -278,6 +279,31 @@ export class Board extends DurableObject<BoardEnv> {
       return reject(404, "message not found");
     }
     return message;
+  }
+  private acknowledge(actor: Actor, id: string) {
+    const [recipient] = this.sql
+      .exec<{ ack: number | null }>(
+        "SELECT ack FROM recipients WHERE actor=? AND message=?",
+        actor,
+        id,
+      )
+      .toArray();
+    const decision = acknowledge(recipient?.ack, Date.now());
+    if (decision._tag === "Missing") {
+      return reject(404, "not found");
+    }
+    if (decision._tag === "Repeated") {
+      return { ack: decision.ack };
+    }
+    this.sql.exec(
+      "UPDATE recipients SET ack=coalesce(ack,?) WHERE actor=? AND message=?",
+      decision.ack,
+      actor,
+      id,
+    );
+    return this.sql
+      .exec<{ ack: number }>("SELECT ack FROM recipients WHERE actor=? AND message=?", actor, id)
+      .one();
   }
   private read(actor: Actor, id: string) {
     const message = this.accessible(actor, id);
@@ -555,7 +581,7 @@ export class Board extends DurableObject<BoardEnv> {
     if (!response.ok || JSON.stringify(proof) !== JSON.stringify({ challenge })) {
       return reject(400, "callback verification failed");
     }
-    const expires = Date.now() + (this.env.SINK ? 3500 : 7 * 24 * 60 * 60 * 1000);
+    const expires = verifiedUntil(Date.now(), Boolean(this.env.SINK));
     this.ctx.storage.transactionSync(() => {
       const [current] = this.sql
         .exec<{ id: string }>(
@@ -607,13 +633,14 @@ export class Board extends DurableObject<BoardEnv> {
   }
   private async arm() {
     const [row] = this.sql
-      .exec<{ due: number | null }>(
-        `SELECT min(min(d.next_at,s.expires_at)) due FROM deliveries d JOIN subscriptions s ON d.subscription=s.id WHERE d.status='pending'`,
+      .exec<{ due: number | null; expires: number | null }>(
+        `SELECT min(d.next_at) due,min(s.expires_at) expires FROM deliveries d JOIN subscriptions s ON d.subscription=s.id WHERE d.status='pending'`,
       )
       .toArray();
-    await (row?.due === null || row?.due === undefined
+    const wake = nextWakeup(row?.due ?? null, row?.expires ?? null, Date.now());
+    await (wake._tag === "Idle"
       ? this.ctx.storage.deleteAlarm()
-      : this.ctx.storage.setAlarm(Math.max(Date.now() + 1, row.due)));
+      : this.ctx.storage.setAlarm(wake.at));
   }
   private applyDelivery(id: string, state: Delivery) {
     if (state._tag === "Pending") {
@@ -772,27 +799,7 @@ export class Board extends DurableObject<BoardEnv> {
             break;
           }
           case "acknowledge": {
-            const { id } = decode(StringId, args);
-            if (
-              !this.sql
-                .exec(
-                  "SELECT message FROM recipients WHERE actor=? AND message=?",
-                  identity.actor,
-                  id,
-                )
-                .toArray()[0]
-            ) {
-              return reject(404, "not found");
-            }
-            this.sql.exec(
-              "UPDATE recipients SET ack=coalesce(ack,?) WHERE actor=? AND message=?",
-              Date.now(),
-              identity.actor,
-              id,
-            );
-            [result] = this.sql
-              .exec("SELECT ack FROM recipients WHERE actor=? AND message=?", identity.actor, id)
-              .toArray();
+            result = this.acknowledge(identity.actor, decode(StringId, args).id);
             break;
           }
           case "upload_attachment": {
