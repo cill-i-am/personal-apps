@@ -1,4 +1,5 @@
 import type { DurableObjectStorage, SqlStorageValue } from "@cloudflare/workers-types";
+import type { Data } from "effect";
 import { Schema } from "effect";
 import { EventError } from "./event-error.ts";
 import type { Identity } from "./board.ts";
@@ -80,6 +81,29 @@ export const eventDefinition = (mode: "poll" | "webhook") => ({
     additionalProperties: false,
   },
 });
+
+type CursorPlan = Data.TaggedEnum<{
+  Snapshot: { high: number; truncated: boolean };
+  Replay: { cursor: string; position: number };
+}>;
+const planCursor = (high: number, resume?: { cursor: string; position: number }) => {
+  if (!resume || resume.position > high) {
+    return { _tag: "Snapshot", high, truncated: resume !== undefined } satisfies CursorPlan;
+  }
+  return { _tag: "Replay", ...resume } satisfies CursorPlan;
+};
+const advanceCursor = (
+  replay: Extract<CursorPlan, { _tag: "Replay" }>,
+  start: number,
+  page: readonly Row[],
+) => {
+  const end = page.at(-1)?.seq ?? start;
+  return {
+    end,
+    retained: end === replay.position ? replay.cursor : undefined,
+    truncated: start > replay.position,
+  };
+};
 
 export class EventLedger {
   private key?: CryptoKey;
@@ -221,27 +245,23 @@ export class EventLedger {
       )
       .toArray();
     const high = latest?.seq ?? 0;
-    if (input.cursor === null || input.cursor === undefined) {
+    const plan = planCursor(
+      high,
+      input.cursor === null || input.cursor === undefined
+        ? undefined
+        : { cursor: input.cursor, position: await this.open(identity, input.cursor) },
+    );
+    if (plan._tag === "Snapshot") {
       return {
         resultType: "complete",
         events: [],
-        cursor: await this.seal(identity, high),
-        truncated: false,
+        cursor: await this.seal(identity, plan.high),
+        truncated: plan.truncated,
         hasMore: false,
         nextPollMs: 30_000,
       };
     }
-    const position = await this.open(identity, input.cursor);
-    if (position > high) {
-      return {
-        resultType: "complete",
-        events: [],
-        cursor: await this.seal(identity, high),
-        truncated: true,
-        hasMore: false,
-        nextPollMs: 30_000,
-      };
-    }
+    const { position } = plan;
     const maxEvents = Math.min(input.maxEvents ?? 50, MAX_PAGE);
     const floor = now - Math.min(input.maxAgeMs ?? REPLAY_MS, REPLAY_MS);
     const [skipped] = sql
@@ -263,8 +283,8 @@ export class EventLedger {
       .toArray();
     const hasMore = rows.length > maxEvents;
     const page = rows.slice(0, maxEvents);
-    const end = page.at(-1)?.seq ?? start;
-    const cursor = end === position ? input.cursor : await this.seal(identity, end);
+    const next = advanceCursor(plan, start, page);
+    const cursor = next.retained ?? (await this.seal(identity, next.end));
     return {
       resultType: "complete",
       events: page.map((row) => ({
@@ -274,7 +294,7 @@ export class EventLedger {
         data: { message_id: row.message },
       })),
       cursor,
-      truncated: start > position,
+      truncated: next.truncated,
       hasMore,
       nextPollMs: page.length === 0 ? 30_000 : 5000,
     };
