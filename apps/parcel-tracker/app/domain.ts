@@ -201,7 +201,7 @@ const transitionClosure: (state: Closure, event: ClosureEvent) => Closure = (sta
   return state;
 };
 const applyClosure = (p: Parcel, event: ClosureEvent) => {
-  const state = closure(p);
+  const state = event._tag === "Recorded" && p.auto ? "Automatic" : closure(p);
   const next = transitionClosure(state, event);
   if (state === next) {
     return p;

@@ -1,3 +1,4 @@
+import test from "node:test";
 import assert from "node:assert/strict";
 import { gen, property } from "@anomaly/tear/pbt";
 import { propTest } from "@anomaly/tear/pbt/node";
@@ -151,3 +152,14 @@ propTest(
     },
   ),
 );
+
+await test("recording a non-delivery clears an inconsistent automatic closure marker", () => {
+  for (const closedAt of [null, ""]) {
+    const p = add([], order);
+    Object.assign(p, { closedAt, auto: true, reason: "Confirmed delivery" });
+    assert.equal(record(p, { ...event, status: "shipped" }), true);
+    assert.equal(p.closedAt, null);
+    assert.equal(p.auto, false);
+    assert.equal(p.reason, null);
+  }
+});
