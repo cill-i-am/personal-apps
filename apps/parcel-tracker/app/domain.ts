@@ -168,6 +168,55 @@ const validateEvent = (p: Parcel, input: EventInput, source: string) => {
     throw new Error("Use UTC timestamp");
   }
 };
+type Closure = "Open" | "Explicit" | "Automatic";
+type ClosureEvent = TaggedEnum<{
+  Close: { reason: string; auto: boolean };
+  Scan: { status: string; observed: string; direction: string };
+  Recorded: { status: string };
+}>;
+const closure: (p: Parcel) => Closure = (p) => {
+  if (!(p.closedAt ?? "")) {
+    return "Open";
+  }
+  return p.auto ? "Automatic" : "Explicit";
+};
+const transitionClosure: (state: Closure, event: ClosureEvent) => Closure = (state, event) => {
+  if (state === "Automatic" && event._tag === "Recorded" && event.status !== "delivered") {
+    return "Open";
+  }
+  if (state !== "Open") {
+    return state;
+  }
+  if (event._tag === "Close") {
+    return event.auto ? "Automatic" : "Explicit";
+  }
+  if (
+    event._tag === "Scan" &&
+    event.observed === "delivered" &&
+    event.status === "delivered" &&
+    event.direction === "inbound"
+  ) {
+    return "Automatic";
+  }
+  return state;
+};
+const applyClosure = (p: Parcel, event: ClosureEvent) => {
+  const state = closure(p);
+  const next = transitionClosure(state, event);
+  if (state === next) {
+    return p;
+  }
+  if (next === "Open") {
+    p.reason = null;
+    p.closedAt = null;
+  } else {
+    p.reason = event._tag === "Close" ? clean(event.reason) : "Confirmed delivery";
+    p.updatedAt = now();
+    p.closedAt = p.updatedAt;
+  }
+  p.auto = next === "Automatic";
+  return p;
+};
 type EventDecision = "Replay" | "Append" | { reason: string };
 const decideEvent: (p: Parcel, event: EventInput) => EventDecision = (p, event) => {
   if (
@@ -183,7 +232,7 @@ const decideEvent: (p: Parcel, event: EventInput) => EventDecision = (p, event) 
   ) {
     return "Replay";
   }
-  if (p.closedAt !== null && p.closedAt !== "" && !(event.corrects ?? "")) {
+  if (closure(p) !== "Open" && !(event.corrects ?? "")) {
     return { reason: "Closed parcel" };
   }
   const active =
@@ -227,10 +276,8 @@ export const record = (p: Parcel, input: EventInput, source = input.source ?? "m
   }
   p.events.push({ id: crypto.randomUUID(), ...event });
   p.updatedAt = now();
-  if (p.auto && view(p).status !== "delivered") {
-    p.closedAt = null;
-    p.auto = false;
-    p.reason = null;
+  if (p.auto) {
+    applyClosure(p, { _tag: "Recorded", status: view(p).status });
   }
   return true;
 };
@@ -409,6 +456,28 @@ const validateMerge = (p: Parcel, existing: Parcel, f: New) => {
     }
   }
 };
+type Merge = TaggedEnum<{
+  EnrichTracking: { trackingId: string; carrier: string | undefined };
+  EnrichOrder: { orderId: string };
+}>;
+const planMerge: (p: Parcel, existing: Parcel, input: New) => Merge | "AppendEvent" = (
+  p,
+  existing,
+  input,
+) => {
+  validateMerge(p, existing, input);
+  if (!(existing.trackingId ?? "") && p.trackingId !== null && p.trackingId !== "") {
+    return {
+      _tag: "EnrichTracking",
+      trackingId: p.trackingId,
+      carrier: p.dataset === "personal" ? input.carrier : p.carrier,
+    };
+  }
+  if (!(existing.orderId ?? "") && p.orderId !== null && p.orderId !== "") {
+    return { _tag: "EnrichOrder", orderId: p.orderId };
+  }
+  return "AppendEvent";
+};
 export const add = (all: Parcel[], f: New, source?: string) => {
   const p: Parcel = {
     dataset: f.dataset ?? "synthetic",
@@ -437,25 +506,15 @@ export const add = (all: Parcel[], f: New, source?: string) => {
   validateLink(all, p);
   const existing = match(all, p, p.dataset === "personal" && f.carrier === undefined);
   if (existing) {
-    validateMerge(p, existing, f);
+    const plan = planMerge(p, existing, f);
     const draft = { ...existing, events: [...existing.events] };
-    if (
-      !(existing.trackingId !== null && existing.trackingId !== "") &&
-      p.trackingId !== null &&
-      p.trackingId !== ""
-    ) {
-      const carrier = p.dataset === "personal" ? f.carrier : p.carrier;
-      update(all, draft, {
-        trackingId: p.trackingId,
-        ...(carrier === undefined ? {} : { carrier }),
-      });
-    }
-    if (
-      !(existing.orderId !== null && existing.orderId !== "") &&
-      p.orderId !== null &&
-      p.orderId !== ""
-    ) {
-      update(all, draft, { orderId: p.orderId });
+    if (plan !== "AppendEvent") {
+      if (plan._tag === "EnrichTracking") {
+        const { carrier, trackingId } = plan;
+        update(all, draft, { trackingId, ...(carrier === undefined ? {} : { carrier }) });
+      } else {
+        update(all, draft, { orderId: plan.orderId });
+      }
     }
     record(draft, f.event, source);
     return Object.assign(existing, draft);
@@ -464,17 +523,10 @@ export const add = (all: Parcel[], f: New, source?: string) => {
   all.push(p);
   return p;
 };
-export const close = (p: Parcel, reason: string, auto = false) => {
-  if (!(p.closedAt !== null && p.closedAt !== "")) {
-    p.reason = clean(reason);
-    p.updatedAt = now();
-    p.closedAt = p.updatedAt;
-    p.auto = auto;
-  }
-  return p;
-};
+export const close = (p: Parcel, reason: string, auto = false) =>
+  applyClosure(p, { _tag: "Close", reason, auto });
 const unavailable = (p: Parcel) => {
-  if (p.closedAt ?? "") {
+  if (closure(p) !== "Open") {
     return "Already closed";
   }
   return (p.trackingId ?? "") ? "No valid synthetic carrier scan" : "No tracking ID";
@@ -488,10 +540,7 @@ export const refresh = async (p: Parcel) => {
   let changed: boolean;
   let status: string;
   try {
-    if (
-      !(p.trackingId !== null && p.trackingId !== "") ||
-      (p.closedAt !== null && p.closedAt !== "")
-    ) {
+    if (!(p.trackingId !== null && p.trackingId !== "") || closure(p) !== "Open") {
       throw new Error("Unusable carrier scan");
     }
     const a = adapter(p.carrier);
@@ -510,9 +559,7 @@ export const refresh = async (p: Parcel) => {
       summary: unavailable(p),
     };
   }
-  if (scan.status === "delivered" && status === "delivered" && p.direction === "inbound") {
-    close(draft, "Confirmed delivery", true);
-  }
+  applyClosure(draft, { _tag: "Scan", observed: scan.status, status, direction: p.direction });
   Object.assign(p, draft);
   return {
     id: p.id,
