@@ -1,3 +1,4 @@
+import { gen, property } from "@anomaly/tear/pbt";
 import { strict as assert } from "node:assert";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -5,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { Poll, checked, first, rpcSuccess, toolResult, toolSchemas } from "./response.ts";
-import { Schema } from "effect";
+import { Effect, Schema } from "effect";
 
 const legacy = `
 import {DurableObject} from 'cloudflare:workers';
@@ -144,4 +145,73 @@ await test("additive event migration preserves pre-upgrade inbox, acknowledgment
     await mf.dispose();
     await rm(persistence, { recursive: true, force: true });
   }
+});
+
+await test("a retained page can be replayed and an expired prefix is skipped once", async () => {
+  await property(
+    gen.int({ min: 0, max: 3 }),
+    gen.int({ min: 0, max: 3 }),
+    gen.int({ min: 1, max: 3 }),
+    async (expired, live, size) => {
+      const persistence = await mkdtemp(path.join(tmpdir(), "board-retention-"));
+      const mf = new Miniflare(
+        convertV4MiniflareOptions({ ...base(persistence), scriptPath: "dist/worker.mjs" }),
+      );
+      try {
+        const initial = await poll(mf, null);
+        const send = async (key: string) =>
+          await tool(mf, "actorA", "send_message", {
+            key,
+            text: "test",
+            kind: "note",
+            recipients: ["actorB"],
+          });
+        await Promise.all(Array.from({ length: expired }, async (_, i) => await send(`old-${i}`)));
+        const storage = await mf.unsafeGetDurableObjectStorage("events-upgrade", "Board", {
+          name: "one",
+        });
+        await storage.exec("UPDATE event_log SET created_at=0 WHERE actor='actorB'");
+        const ids = await Effect.runPromise(
+          Effect.forEach(
+            Array.from({ length: live }, (_, i) => i),
+            (i) =>
+              Effect.promise(async () => await send(`new-${i}`)).pipe(
+                Effect.map((message) => message.id),
+              ),
+            { concurrency: 1 },
+          ),
+        );
+        const read = async () =>
+          rpcSuccess(
+            Poll,
+            await rpc(mf, "actorB", "events/poll", {
+              name: "message.created",
+              cursor: initial.cursor,
+              maxEvents: size,
+            }),
+          );
+        const page = await read();
+        assert.equal(page.truncated, expired > 0);
+        assert.equal(page.hasMore, live > size);
+        assert.deepEqual(
+          page.events.map((event) => event.eventId),
+          ids.slice(0, size),
+        );
+        const duplicate = await read();
+        assert.deepEqual(duplicate.events, page.events);
+        const rest = await poll(mf, page.cursor);
+        assert.equal(rest.truncated, false);
+        assert.deepEqual(
+          rest.events.map((event) => event.eventId),
+          ids.slice(size),
+        );
+        const drained = await poll(mf, rest.cursor);
+        assert.equal(drained.cursor, rest.cursor);
+        assert.deepEqual(drained.events, []);
+      } finally {
+        await mf.dispose();
+        await rm(persistence, { recursive: true, force: true });
+      }
+    },
+  ).check({ name: "board-retention", seed: 314_159, maxRuns: 12, failureDir: "none" });
 });

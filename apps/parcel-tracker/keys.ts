@@ -1,5 +1,6 @@
 import { passkey } from "@better-auth/passkey";
 import { APIError, getSessionFromCtx } from "better-auth/api";
+import type { Data } from "effect";
 import type { Env } from "./store.ts";
 
 const encoder = new TextEncoder();
@@ -18,12 +19,34 @@ export const pairing = async (seed: string, e: Env) => {
     32,
   );
 };
-const reject = (): never => {
+const reject: () => never = () => {
   throw new APIError("FORBIDDEN", {
     message: "Fresh sign-in or device approval required",
   });
 };
-const invited = async (e: Env, headers: Headers | undefined, consume: boolean) => {
+type Registration = Data.TaggedEnum<{
+  Inspect: object;
+  Consume: { subject: string };
+  Member: { subject: string };
+  Denied: object;
+}>;
+const verified: (
+  subject: string,
+  session: { owner: string; age: number } | null,
+) => Exclude<Registration, { _tag: "Inspect" }> = (subject, session) => {
+  if (!session) {
+    return { _tag: "Consume", subject };
+  }
+  const { owner, age } = session;
+  return owner === subject && Number.isFinite(age) && age >= 0 && age <= 600_000
+    ? { _tag: "Member", subject }
+    : { _tag: "Denied" };
+};
+const invited = async (
+  e: Env,
+  headers: Headers | undefined,
+  action: Extract<Registration, { _tag: "Inspect" | "Consume" }>,
+) => {
   const seed = headers
     ?.get("Cookie")
     ?.split(/;\s*/u)
@@ -41,10 +64,15 @@ const invited = async (e: Env, headers: Headers | undefined, consume: boolean) =
   const where =
     " FROM consent WHERE nonce=? AND expires>unixepoch() AND expires<=unixepoch()+600 AND tenant='home' AND EXISTS(SELECT 1 FROM members WHERE subject='preview-owner' AND role='reader' AND tenant='home') AND NOT EXISTS(SELECT 1 FROM passkey WHERE userId='preview-owner')";
   if (
-    !(await e.DB.prepare(consume ? `DELETE${where} RETURNING tenant` : `SELECT 1${where}`)
+    !(await e.DB.prepare(
+      action._tag === "Consume" ? `DELETE${where} RETURNING tenant` : `SELECT 1${where}`,
+    )
       .bind(`key:${hash}`)
       .first())
   ) {
+    return reject();
+  }
+  if (action._tag === "Consume" && action.subject !== "preview-owner") {
     return reject();
   }
   return {
@@ -64,25 +92,26 @@ export const keys = (e: Env) =>
     },
     registration: {
       requireSession: false,
-      resolveUser: async ({ ctx }) => await invited(e, ctx.headers, false),
+      resolveUser: async ({ ctx }) => await invited(e, ctx.headers, { _tag: "Inspect" }),
       afterVerification: async ({ ctx, user }) => {
         const s = await getSessionFromCtx(ctx);
-        if (s) {
-          const age = Date.now() - new Date(s.session.createdAt).getTime();
-          if (
-            s.user.id !== user.id ||
-            !Number.isFinite(age) ||
-            age < 0 ||
-            age > 600_000 ||
-            !(await e.DB.prepare("SELECT 1 FROM members WHERE subject=?").bind(user.id).first())
-          ) {
-            reject();
-          }
-        } else {
-          const owner = await invited(e, ctx.headers, true);
-          if (user.id !== owner.id) {
-            reject();
-          }
+        const plan = verified(
+          user.id,
+          s
+            ? { owner: s.user.id, age: Date.now() - new Date(s.session.createdAt).getTime() }
+            : null,
+        );
+        if (plan._tag === "Denied") {
+          reject();
+        }
+        if (plan._tag === "Consume") {
+          await invited(e, ctx.headers, plan);
+          return;
+        }
+        if (
+          !(await e.DB.prepare("SELECT 1 FROM members WHERE subject=?").bind(plan.subject).first())
+        ) {
+          reject();
         }
       },
     },

@@ -39,6 +39,11 @@ await test("network confined to Gmail GET in entrypoint", () => {
     }
   }
 });
+await test("mail window state imports Data only as a type", () => {
+  assert.throws(() => {
+    checkSource("mail.ts", 'import { Data } from "effect";');
+  }, assert.AssertionError);
+});
 await test("nested helpers cannot alias or import network access", () => {
   for (const source of [
     "const send = globalThis.fetch; send(url);",
@@ -54,6 +59,11 @@ await test("nested helpers cannot alias or import network access", () => {
       source,
     );
   }
+});
+await test("refund state imports TaggedEnum only as a type", () => {
+  assert.throws(() => {
+    checkSource("domain.ts", 'import { TaggedEnum } from "effect/Data";');
+  }, assert.AssertionError);
 });
 await test("unrelated options cannot mask a changed mailbox request", () => {
   const options = '{ method: "GET", redirect: "error" }';

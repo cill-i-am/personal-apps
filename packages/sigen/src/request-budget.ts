@@ -75,6 +75,43 @@ export const transitionBudget: (
   });
 };
 
+type Admission =
+  | { readonly phase: "cooldown"; readonly state: RequestBudgetState }
+  | {
+      readonly phase: "reserved";
+      readonly state: RequestBudgetState & { readonly pending: true };
+      readonly due: number;
+    };
+
+const transitionAdmission: (
+  stored: RequestBudgetState,
+  event: BudgetEvent,
+  now: number,
+  admittedAt: number,
+) => Result.Result<Admission, SigenFailure> = (
+  { blockedUntil, pending, reservations },
+  event,
+  now,
+  admittedAt,
+) => {
+  const last = reservations.at(-1);
+  const settled =
+    pending && last !== undefined
+      ? [...reservations.slice(0, -1), Math.max(last, admittedAt)]
+      : reservations;
+  return Result.map(
+    transitionBudget({ blockedUntil, reservations: settled }, event, now),
+    ({ state, wait }) =>
+      (event.type === "rateLimited"
+        ? { phase: "cooldown", state }
+        : {
+            due: now + wait,
+            phase: "reserved",
+            state: { ...state, pending: true },
+          }) satisfies Admission,
+  );
+};
+
 /** One budget per provider account, shared by auth, reads and commands. Reservations survive interruption and restart. */
 export const makeRequestBudget = (storage: RequestBudgetStorage) =>
   Effect.gen(function* requestBudget() {
@@ -83,23 +120,16 @@ export const makeRequestBudget = (storage: RequestBudgetStorage) =>
     const apply = (event: BudgetEvent) =>
       lock.withPermit(
         Effect.gen(function* commitBudget() {
-          const { blockedUntil, pending, reservations } = yield* storage.read;
-          const last = reservations.at(-1);
-          const state = {
-            blockedUntil,
-            reservations:
-              pending && last !== undefined
-                ? [...reservations.slice(0, -1), Math.max(last, admittedAt)]
-                : reservations,
-          };
+          const stored = yield* storage.read;
           const now = yield* Clock.currentTimeMillis;
-          const next = yield* Effect.fromResult(transitionBudget(state, event, now));
-          if (event.type === "rateLimited") {
-            yield* storage.write(next.state);
+          const next = yield* Effect.fromResult(
+            transitionAdmission(stored, event, now, admittedAt),
+          );
+          yield* storage.write(next.state);
+          if (next.phase === "cooldown") {
             return;
           }
-          yield* storage.write({ ...next.state, pending: true });
-          const remaining = now + next.wait - (yield* Clock.currentTimeMillis);
+          const remaining = next.due - (yield* Clock.currentTimeMillis);
           if (remaining > 0) {
             yield* Effect.sleep(remaining);
           }

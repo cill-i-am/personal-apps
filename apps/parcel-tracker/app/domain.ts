@@ -1,3 +1,4 @@
+import type { TaggedEnum } from "effect/Data";
 import { adapter, detect, manualUrl } from "./adapters.ts";
 import type { Scan } from "./adapters.ts";
 
@@ -81,13 +82,14 @@ const money = (n: number) => {
   }
   return n;
 };
-const milestones = (p: Parcel) => {
+const activeEvents = (p: Parcel) => {
   const removed = new Set(p.events.map((e) => e.corrects));
-  const active = p.events
-    .filter((e) => !removed.has(e.id))
-    .toSorted(
-      (a, b) => a.at.localeCompare(b.at) || states.indexOf(a.status) - states.indexOf(b.status),
-    );
+  return p.events.filter((e) => !removed.has(e.id));
+};
+const milestones = (p: Parcel) => {
+  const active = activeEvents(p).toSorted(
+    (a, b) => a.at.localeCompare(b.at) || states.indexOf(a.status) - states.indexOf(b.status),
+  );
   const newestFirst = active.toReversed();
   const landed = newestFirst.find((e) => e.status === "refund_landed");
   const delivered = newestFirst.find((e) => e.status === "delivered");
@@ -104,9 +106,22 @@ const trackingUrl = (p: Parcel) =>
     : null);
 const originalOrderId = (p: Parcel) =>
   p.direction === "outbound_return" && !(p.originalId ?? "") ? p.orderId : null;
+type Refund = TaggedEnum<{
+  Awaiting: { status: "expected" | "unspecified"; amount: null; landedAt: null };
+  Landed: { status: "landed"; amount: number | null; landedAt: string };
+}>;
+const refundState = (p: Parcel, landed: Entry | undefined) =>
+  (landed
+    ? { _tag: "Landed", status: "landed", amount: landed.amount ?? null, landedAt: landed.at }
+    : {
+        _tag: "Awaiting",
+        status: p.expectedRefund === null ? "unspecified" : "expected",
+        amount: null,
+        landedAt: null,
+      }) satisfies Refund;
 export const view = (p: Parcel) => {
   const { landed, delivered, latest } = milestones(p);
-  const refundState = p.expectedRefund === null ? "unspecified" : "expected";
+  const refund = refundState(p, landed);
   const overdue =
     p.expectedDate !== null &&
     p.expectedDate !== "" &&
@@ -130,31 +145,11 @@ export const view = (p: Parcel) => {
         : {
             expected: p.expectedRefund,
             currency: p.currency,
-            status: landed ? "landed" : refundState,
-            amount: landed?.amount ?? null,
-            landedAt: landed?.at ?? null,
+            status: refund.status,
+            amount: refund.amount,
+            landedAt: refund.landedAt,
           },
   };
-};
-const validateRefund = (p: Parcel, event: EventInput) => {
-  if (event.status === "refund_landed") {
-    if (
-      p.direction !== "outbound_return" ||
-      !(p.currency !== null && p.currency !== "") ||
-      event.amount === undefined ||
-      p.events.some(
-        (e) =>
-          e.status === "refund_landed" &&
-          e.id !== event.corrects &&
-          !p.events.some((c) => c.corrects === e.id),
-      )
-    ) {
-      throw new Error("Check refund details");
-    }
-    money(event.amount);
-  } else if (event.amount !== undefined) {
-    throw new Error("Amount only for refunds");
-  }
 };
 const validateEvent = (p: Parcel, input: EventInput, source: string) => {
   if (
@@ -173,16 +168,57 @@ const validateEvent = (p: Parcel, input: EventInput, source: string) => {
     throw new Error("Use UTC timestamp");
   }
 };
-export const record = (p: Parcel, input: EventInput, source = input.source ?? "manual") => {
-  validateEvent(p, input, source);
-  const event = {
-    status: input.status,
-    at: new Date(input.at).toISOString(),
-    detail: source === "email_manual" ? input.status : clean(input.detail),
-    source,
-    ...(input.corrects === undefined ? {} : { corrects: input.corrects }),
-    ...(input.amount === undefined ? {} : { amount: input.amount }),
-  };
+type Closure = "Open" | "Explicit" | "Automatic";
+type ClosureEvent = TaggedEnum<{
+  Close: { reason: string; auto: boolean };
+  Scan: { status: string; observed: string; direction: string };
+  Recorded: { status: string };
+}>;
+const closure: (p: Parcel) => Closure = (p) => {
+  if (!(p.closedAt ?? "")) {
+    return "Open";
+  }
+  return p.auto ? "Automatic" : "Explicit";
+};
+const transitionClosure: (state: Closure, event: ClosureEvent) => Closure = (state, event) => {
+  if (state === "Automatic" && event._tag === "Recorded" && event.status !== "delivered") {
+    return "Open";
+  }
+  if (state !== "Open") {
+    return state;
+  }
+  if (event._tag === "Close") {
+    return event.auto ? "Automatic" : "Explicit";
+  }
+  if (
+    event._tag === "Scan" &&
+    event.observed === "delivered" &&
+    event.status === "delivered" &&
+    event.direction === "inbound"
+  ) {
+    return "Automatic";
+  }
+  return state;
+};
+const applyClosure = (p: Parcel, event: ClosureEvent) => {
+  const state = event._tag === "Recorded" && p.auto ? "Automatic" : closure(p);
+  const next = transitionClosure(state, event);
+  if (state === next) {
+    return p;
+  }
+  if (next === "Open") {
+    p.reason = null;
+    p.closedAt = null;
+  } else {
+    p.reason = event._tag === "Close" ? clean(event.reason) : "Confirmed delivery";
+    p.updatedAt = now();
+    p.closedAt = p.updatedAt;
+  }
+  p.auto = next === "Automatic";
+  return p;
+};
+type EventDecision = "Replay" | "Append" | { reason: string };
+const decideEvent: (p: Parcel, event: EventInput) => EventDecision = (p, event) => {
   if (
     p.events.some(
       (e) =>
@@ -194,25 +230,54 @@ export const record = (p: Parcel, input: EventInput, source = input.source ?? "m
         e.amount === event.amount,
     )
   ) {
+    return "Replay";
+  }
+  if (closure(p) !== "Open" && !(event.corrects ?? "")) {
+    return { reason: "Closed parcel" };
+  }
+  const active =
+    event.corrects !== undefined || event.status === "refund_landed" ? activeEvents(p) : [];
+  if (event.corrects !== undefined && !active.some((e) => e.id === event.corrects)) {
+    return { reason: "Correction needs an active event" };
+  }
+  if (event.status === "refund_landed") {
+    const remaining = active.find((e) => e.status === "refund_landed" && e.id !== event.corrects);
+    if (
+      p.direction !== "outbound_return" ||
+      p.currency === null ||
+      p.currency === "" ||
+      event.amount === undefined ||
+      refundState(p, remaining)._tag !== "Awaiting"
+    ) {
+      return { reason: "Check refund details" };
+    }
+    money(event.amount);
+  } else if (event.amount !== undefined) {
+    return { reason: "Amount only for refunds" };
+  }
+  return "Append";
+};
+export const record = (p: Parcel, input: EventInput, source = input.source ?? "manual") => {
+  validateEvent(p, input, source);
+  const event = {
+    status: input.status,
+    at: new Date(input.at).toISOString(),
+    detail: source === "email_manual" ? input.status : clean(input.detail),
+    source,
+    ...(input.corrects === undefined ? {} : { corrects: input.corrects }),
+    ...(input.amount === undefined ? {} : { amount: input.amount }),
+  };
+  const decision = decideEvent(p, event);
+  if (decision === "Replay") {
     return false;
   }
-  if (p.closedAt !== null && p.closedAt !== "" && !(event.corrects ?? "")) {
-    throw new Error("Closed parcel");
+  if (decision !== "Append") {
+    throw new Error(decision.reason);
   }
-  if (
-    event.corrects !== undefined &&
-    (!p.events.some((e) => e.id === event.corrects) ||
-      p.events.some((e) => e.corrects === event.corrects))
-  ) {
-    throw new Error("Correction needs an active event");
-  }
-  validateRefund(p, event);
   p.events.push({ id: crypto.randomUUID(), ...event });
   p.updatedAt = now();
-  if (p.auto && view(p).status !== "delivered") {
-    p.closedAt = null;
-    p.auto = false;
-    p.reason = null;
+  if (p.auto) {
+    applyClosure(p, { _tag: "Recorded", status: view(p).status });
   }
   return true;
 };
@@ -391,6 +456,28 @@ const validateMerge = (p: Parcel, existing: Parcel, f: New) => {
     }
   }
 };
+type Merge = TaggedEnum<{
+  EnrichTracking: { trackingId: string; carrier: string | undefined };
+  EnrichOrder: { orderId: string };
+}>;
+const planMerge: (p: Parcel, existing: Parcel, input: New) => Merge | "AppendEvent" = (
+  p,
+  existing,
+  input,
+) => {
+  validateMerge(p, existing, input);
+  if (!(existing.trackingId ?? "") && p.trackingId !== null && p.trackingId !== "") {
+    return {
+      _tag: "EnrichTracking",
+      trackingId: p.trackingId,
+      carrier: p.dataset === "personal" ? input.carrier : p.carrier,
+    };
+  }
+  if (!(existing.orderId ?? "") && p.orderId !== null && p.orderId !== "") {
+    return { _tag: "EnrichOrder", orderId: p.orderId };
+  }
+  return "AppendEvent";
+};
 export const add = (all: Parcel[], f: New, source?: string) => {
   const p: Parcel = {
     dataset: f.dataset ?? "synthetic",
@@ -419,25 +506,15 @@ export const add = (all: Parcel[], f: New, source?: string) => {
   validateLink(all, p);
   const existing = match(all, p, p.dataset === "personal" && f.carrier === undefined);
   if (existing) {
-    validateMerge(p, existing, f);
+    const plan = planMerge(p, existing, f);
     const draft = { ...existing, events: [...existing.events] };
-    if (
-      !(existing.trackingId !== null && existing.trackingId !== "") &&
-      p.trackingId !== null &&
-      p.trackingId !== ""
-    ) {
-      const carrier = p.dataset === "personal" ? f.carrier : p.carrier;
-      update(all, draft, {
-        trackingId: p.trackingId,
-        ...(carrier === undefined ? {} : { carrier }),
-      });
-    }
-    if (
-      !(existing.orderId !== null && existing.orderId !== "") &&
-      p.orderId !== null &&
-      p.orderId !== ""
-    ) {
-      update(all, draft, { orderId: p.orderId });
+    if (plan !== "AppendEvent") {
+      if (plan._tag === "EnrichTracking") {
+        const { carrier, trackingId } = plan;
+        update(all, draft, { trackingId, ...(carrier === undefined ? {} : { carrier }) });
+      } else {
+        update(all, draft, { orderId: plan.orderId });
+      }
     }
     record(draft, f.event, source);
     return Object.assign(existing, draft);
@@ -446,17 +523,10 @@ export const add = (all: Parcel[], f: New, source?: string) => {
   all.push(p);
   return p;
 };
-export const close = (p: Parcel, reason: string, auto = false) => {
-  if (!(p.closedAt !== null && p.closedAt !== "")) {
-    p.reason = clean(reason);
-    p.updatedAt = now();
-    p.closedAt = p.updatedAt;
-    p.auto = auto;
-  }
-  return p;
-};
+export const close = (p: Parcel, reason: string, auto = false) =>
+  applyClosure(p, { _tag: "Close", reason, auto });
 const unavailable = (p: Parcel) => {
-  if (p.closedAt ?? "") {
+  if (closure(p) !== "Open") {
     return "Already closed";
   }
   return (p.trackingId ?? "") ? "No valid synthetic carrier scan" : "No tracking ID";
@@ -470,10 +540,7 @@ export const refresh = async (p: Parcel) => {
   let changed: boolean;
   let status: string;
   try {
-    if (
-      !(p.trackingId !== null && p.trackingId !== "") ||
-      (p.closedAt !== null && p.closedAt !== "")
-    ) {
+    if (!(p.trackingId !== null && p.trackingId !== "") || closure(p) !== "Open") {
       throw new Error("Unusable carrier scan");
     }
     const a = adapter(p.carrier);
@@ -492,9 +559,7 @@ export const refresh = async (p: Parcel) => {
       summary: unavailable(p),
     };
   }
-  if (scan.status === "delivered" && status === "delivered" && p.direction === "inbound") {
-    close(draft, "Confirmed delivery", true);
-  }
+  applyClosure(draft, { _tag: "Scan", observed: scan.status, status, direction: p.direction });
   Object.assign(p, draft);
   return {
     id: p.id,

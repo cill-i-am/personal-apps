@@ -1,3 +1,4 @@
+import { gen, property } from "@anomaly/tear/pbt";
 import { strict as assert } from "node:assert";
 import { createHmac, randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -55,7 +56,7 @@ const sink = async (request: Request) => {
   }
   return new Response("ok");
 };
-const start = (persistence: string) =>
+const start = (persistence: string, receiver = sink) =>
   new Miniflare(
     convertV4MiniflareOptions({
       name: "board-pilot",
@@ -65,7 +66,7 @@ const start = (persistence: string) =>
       durableObjects: { BOARD: { className: "Board", useSQLite: true } },
       r2Buckets: ["FILES"],
       bindings: { BOARD_ACTORS: JSON.stringify(["actorA", "actorB", "actorC"]) },
-      serviceBindings: { SINK: sink },
+      serviceBindings: { SINK: receiver },
       resourcePersistencePath: persistence,
       unsafeInspectDurableObjects: true,
       telemetry: { enabled: false },
@@ -243,6 +244,13 @@ await test("native Worker + SQLite DO + R2, end-to-end via MCP endpoint", async 
           id: attachment.id,
         });
         assert.equal(observedText14.text, "synthetic content");
+        await denied(
+          mf,
+          "one-actorB",
+          "send_message",
+          note("forward", "no", ["actorC"], { attachments: [attachment.id] }),
+          404,
+        );
         await denied(mf, "one-actorC", "get_attachment", { id: attachment.id }, 404);
         await denied(mf, "two-actorB", "get_attachment", { id: attachment.id }, 404);
       },
@@ -413,6 +421,238 @@ await test("native Worker + SQLite DO + R2, end-to-end via MCP endpoint", async 
       },
     );
   } finally {
+    await mf.dispose();
+    await rm(persistence, { recursive: true, force: true });
+  }
+});
+
+await test("fanout replay preserves each recipient's independent first acknowledgement", async () => {
+  const persistence = await mkdtemp(path.join(tmpdir(), "board-fanout-"));
+  const mf = start(persistence);
+  let key = 0;
+  try {
+    await property(
+      gen.int({ min: 0, max: 1 }),
+      gen.int({ min: 1, max: 4 }),
+      async (index, retries, cx) => {
+        const firstActor = index === 0 ? "actorB" : "actorC";
+        const other = index === 0 ? "actorC" : "actorB";
+        cx.collect(firstActor);
+        key += 1;
+        const input = note(`fanout-${key}`, "fanout", [firstActor, other, firstActor]);
+        const { id } = await call(mf, "one-actorA", "send_message", input);
+        const initial = await call(mf, `one-${firstActor}`, "acknowledge", { id });
+        await denied(mf, "one-actorA", "acknowledge", { id }, 404);
+        await Promise.all(
+          Array.from({ length: retries }, async () => {
+            assert.deepEqual(
+              await call(mf, "one-actorA", "send_message", {
+                ...input,
+                recipients: [other, firstActor],
+              }),
+              { id, repeated: true },
+            );
+            assert.deepEqual(await call(mf, `one-${firstActor}`, "acknowledge", { id }), initial);
+          }),
+        );
+        const untouched = await call(mf, `one-${other}`, "read_message", { id });
+        assert.equal(untouched.acknowledgedAt, null);
+        const second = await call(mf, `one-${other}`, "acknowledge", { id });
+        const observed = await call(mf, `one-${other}`, "read_message", { id });
+        assert.equal(observed.acknowledgedAt, second.ack);
+        const again = await call(mf, `one-${firstActor}`, "read_message", { id });
+        assert.equal(again.acknowledgedAt, initial.ack);
+      },
+    ).check({ name: "board-fanout", seed: 935, maxRuns: 12, failureDir: "none" });
+  } finally {
+    await mf.dispose();
+    await rm(persistence, { recursive: true, force: true });
+  }
+});
+
+await test("expired and unsubscribed callbacks leave the inbox live, renewal restores only new deliveries", async () => {
+  const persistence = await mkdtemp(path.join(tmpdir(), "board-expiry-"));
+  const mf = start(persistence);
+  let serial = 0;
+  try {
+    await mf.ready;
+    const storage = await mf.unsafeGetDurableObjectStorage("board-pilot", "Board", { name: "one" });
+    await property(
+      gen.int({ min: 0, max: 1 }),
+      gen.int({ min: 1, max: 10_000 }),
+      async (variant, elapsed) => {
+        serial += 1;
+        const actor = variant === 0 ? "actorB" : "actorC";
+        const client = `one-${actor}`;
+        const registration = await sub(mf, client);
+        const verified = rpcSuccess(Subscription, registration.body);
+        await storage.exec(
+          "UPDATE subscriptions SET expires_at=? WHERE id=?",
+          Date.now() - elapsed,
+          verified.id,
+        );
+        const send = async (phase: string) =>
+          await call(
+            mf,
+            "one-actorA",
+            "send_message",
+            note(`expiry-${serial}-${phase}`, "fixture", [actor]),
+          );
+        const deliveries = async (id: string) =>
+          await storage.exec("SELECT subscription FROM deliveries WHERE message=?", id);
+        const expired = await send("expired");
+        assert.deepEqual(await deliveries(expired.id), []);
+        const renewal = await sub(mf, client);
+        const renewed = rpcSuccess(Subscription, renewal.body);
+        assert.equal(renewed.id, verified.id);
+        const active = await send("active");
+        assert.deepEqual(await deliveries(active.id), [{ subscription: renewed.id }]);
+        const removed = await request(mf, client, "events/unsubscribe", { id: renewed.id });
+        assert.equal(removed.status, 200);
+        const stopped = await send("removed");
+        assert.deepEqual(await deliveries(stopped.id), []);
+        assert.deepEqual(await deliveries(expired.id), []);
+        const inbox = await call(mf, client, "list_inbox");
+        for (const item of [expired, active, stopped]) {
+          assert.ok(inbox.some((row) => row.id === item.id));
+        }
+      },
+    ).check({ name: "board-expiry", seed: 681, maxRuns: 8, failureDir: "none" });
+  } finally {
+    await mf.dispose();
+    await rm(persistence, { recursive: true, force: true });
+  }
+});
+
+await test("task replay, expired lease and same-holder token rotation through MCP", async () => {
+  const persistence = await mkdtemp(path.join(tmpdir(), "board-lease-"));
+  const mf = start(persistence);
+  let serial = 0;
+  try {
+    await mf.ready;
+    const storage = await mf.unsafeGetDurableObjectStorage("board-pilot", "Board", { name: "one" });
+    await property(
+      gen.int({ min: 0, max: 1 }),
+      gen.int({ min: 10_000, max: 300_000 }),
+      async (mode, leaseMs) => {
+        serial += 1;
+        const worker = mode === 0 ? "one-actorB" : "one-actorC";
+        const rival = mode === 0 ? "one-actorC" : "one-actorB";
+        const input = note(`lease-${serial}`, "synthetic task", ["actorB", "actorC"], {
+          kind: "task",
+        });
+        const { id } = await call(mf, "one-actorA", "send_message", input);
+        const firstLease = await call(mf, worker, "claim_task", { id, leaseMs });
+        assert.deepEqual(await call(mf, "one-actorA", "send_message", input), {
+          id,
+          repeated: true,
+        });
+        await denied(mf, "one-actorA", "send_message", { ...input, kind: "note" }, 409);
+        await denied(mf, rival, "claim_task", { id, leaseMs }, 409);
+        await storage.exec("UPDATE tasks SET until=0 WHERE message=?", id);
+        const renewed = await call(mf, worker, "claim_task", { id, leaseMs });
+        assert.notEqual(firstLease.token, renewed.token);
+        await denied(mf, worker, "complete_task", { id, token: firstLease.token }, 409);
+        await denied(mf, rival, "complete_task", { id, token: renewed.token }, 409);
+        assert.deepEqual(await call(mf, worker, "complete_task", { id, token: renewed.token }), {
+          complete: true,
+        });
+        await denied(mf, worker, "claim_task", { id, leaseMs }, 409);
+      },
+    ).check({ name: "board-lease", seed: 777, maxRuns: 8, failureDir: "none" });
+  } finally {
+    await mf.dispose();
+    await rm(persistence, { recursive: true, force: true });
+  }
+});
+
+await test("failed challenge cannot refresh a subscription or grant removal rights", async () => {
+  const persistence = await mkdtemp(path.join(tmpdir(), "board-proof-"));
+  let fault = 0;
+  const mf = start(persistence, async (incoming) => {
+    const response = await sink(incoming);
+    if (fault === 1) {
+      return new Response(response.body, { status: 503 });
+    }
+    if (fault === 2) {
+      return Response.json({ challenge: "wrong" });
+    }
+    return response;
+  });
+  try {
+    await mf.ready;
+    const storage = await mf.unsafeGetDurableObjectStorage("board-pilot", "Board", { name: "one" });
+    await property(
+      gen.int({ min: 1, max: 2 }),
+      gen.int({ min: 0, max: 1 }),
+      async (mode, recipient) => {
+        const actor = recipient === 0 ? "one-actorB" : "one-actorC";
+        const other = recipient === 0 ? "one-actorC" : "one-actorB";
+        fault = 0;
+        const registration = await sub(mf, actor);
+        const { id } = rpcSuccess(Subscription, registration.body);
+        await storage.exec("UPDATE subscriptions SET expires_at=1 WHERE id=?", id);
+        fault = mode;
+        const rejected = await sub(mf, actor);
+        assert.equal(rejected.status, 400);
+        const deniedRemoval = await request(mf, other, "events/unsubscribe", { id });
+        assert.equal(deniedRemoval.status, 404);
+        assert.deepEqual(
+          await storage.exec("SELECT expires_at FROM subscriptions WHERE id=?", id),
+          [{ expires_at: 1 }],
+        );
+        const removed = await request(mf, actor, "events/unsubscribe", { id });
+        assert.equal(removed.status, 200);
+        const duplicate = await request(mf, actor, "events/unsubscribe", { id });
+        assert.equal(duplicate.status, 404);
+      },
+    ).check({ name: "board-proof", seed: 629, maxRuns: 8, failureDir: "none" });
+  } finally {
+    await mf.dispose();
+    await rm(persistence, { recursive: true, force: true });
+  }
+});
+
+await test("a removed subscription cannot be revived by a late renewal proof", async () => {
+  const persistence = await mkdtemp(path.join(tmpdir(), "board-race-"));
+  const started = Promise.withResolvers<undefined>();
+  const release = Promise.withResolvers<undefined>();
+  let blocked = false;
+  const mf = start(persistence, async (incoming) => {
+    const response = await sink(incoming);
+    if (blocked) {
+      started.resolve(undefined);
+      await release.promise;
+    }
+    return response;
+  });
+  try {
+    const actor = "one-actorB";
+    const registration = await sub(mf, actor);
+    const { id } = rpcSuccess(Subscription, registration.body);
+    blocked = true;
+    const pending = sub(mf, actor);
+    await started.promise;
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      release.resolve(undefined);
+    }, 4000);
+    const removed = await request(mf, actor, "events/unsubscribe", { id });
+    clearTimeout(timer);
+
+    release.resolve(undefined);
+    const renewed = await pending;
+    const storage = await mf.unsafeGetDurableObjectStorage("board-pilot", "Board", {
+      name: "one",
+    });
+    const rows = await storage.exec("SELECT count(*) AS n FROM subscriptions WHERE id=?", id);
+    assert.equal(timedOut, false);
+    assert.equal(renewed.status, 409);
+    assert.equal(removed.status, 200);
+    assert.deepEqual(rows, [{ n: 0 }]);
+  } finally {
+    release.resolve(undefined);
     await mf.dispose();
     await rm(persistence, { recursive: true, force: true });
   }

@@ -1,3 +1,5 @@
+import { gen, property } from "@anomaly/tear/pbt";
+import { propTest } from "@anomaly/tear/pbt/vitest";
 import {
   EnergyFlow,
   Enrollment,
@@ -689,3 +691,72 @@ describe("durable Sigen session", () => {
     ).toMatchObject({ _tag: "Failure" });
   });
 });
+
+const connectionAction = gen.constantFrom(
+  "enroll",
+  "disconnect",
+  "denied",
+  "writeFailed",
+  "refresh",
+);
+
+propTest(
+  "reconstructed connections rotate identity only after verified enrollment commits",
+  { seed: 170_423, maxRuns: 32, failureDir: "none" },
+  property(gen.array(connectionAction, { minLength: 1, maxLength: 6 }), async (steps) => {
+    const f = fixture();
+    const seen = new Set<string>();
+    await run(
+      Effect.gen(function* connections() {
+        for (const step of ["enroll", ...steps]) {
+          const session = yield* makeSession(
+            step === "writeFailed"
+              ? { ...f.storage, write: () => Effect.fail(failure("StorageUnavailable")) }
+              : f.storage,
+            key,
+            step === "denied"
+              ? { ...f.client, station: () => Effect.fail(failure("PermissionDenied")) }
+              : f.client,
+          );
+          const previous = f.record();
+          const alarm = f.alarm();
+          if (step === "disconnect") {
+            yield* session.disconnect;
+            expect(f.record()).toEqual(emptySession);
+            expect(f.alarm()).toBeNull();
+          } else if (step === "refresh") {
+            if (previous.session.phase === "ready") {
+              f.expire();
+              yield* session.station(stationId);
+              expect(f.record().session).toMatchObject({
+                phase: "ready",
+                connectionId: previous.session.connectionId,
+              });
+            } else {
+              expect(yield* Effect.result(session.station(stationId))).toMatchObject({
+                failure: { reason: "AuthenticationRequired" },
+              });
+            }
+          } else if (step === "enroll") {
+            yield* session.enroll(enrollment);
+            const { session: saved, renewals, successfulRenewals } = f.record();
+            if (saved.phase !== "ready") {
+              throw new Error("Expected committed connection");
+            }
+            expect(seen.has(saved.connectionId)).toBe(false);
+            seen.add(saved.connectionId);
+            expect(renewals).toEqual([]);
+            expect(successfulRenewals).toBe(0);
+            expect(f.alarm()).toBe(saved.expiresAt - 60_000);
+          } else {
+            expect(yield* Effect.result(session.enroll(enrollment))).toMatchObject({
+              failure: { reason: step === "denied" ? "PermissionDenied" : "StorageUnavailable" },
+            });
+            expect(f.record()).toEqual(previous);
+            expect(f.alarm()).toBe(alarm);
+          }
+        }
+      }),
+    );
+  }),
+);

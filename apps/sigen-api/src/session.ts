@@ -9,7 +9,12 @@ import type {
 import type { SigenClient } from "@personal/sigen/client";
 import { Clock, Effect, Redacted, Schema, Semaphore, absurd } from "effect";
 
-import { planAlarm, readRecovery, refreshMarginMs, transitionRenewal } from "./session-machine.js";
+import {
+  planAlarm,
+  readRecovery,
+  transitionConnection,
+  transitionRenewal,
+} from "./session-machine.js";
 import { EncryptedSecret, makeVault } from "./vault.js";
 
 const Renewal = Schema.Struct({
@@ -48,11 +53,7 @@ const SessionRecordSchema = Schema.Struct({
 });
 export type SessionRecord = typeof SessionRecordSchema.Type;
 export { SessionRecordSchema as SessionRecord };
-export const emptySession: SessionRecord = {
-  renewals: [],
-  session: { phase: "disconnected" },
-  successfulRenewals: 0,
-};
+export { emptySession } from "./session-machine.js";
 export interface SessionStorage<R = never> {
   readonly read: Effect.Effect<SessionRecord, SigenFailure, R>;
   readonly write: (
@@ -79,6 +80,10 @@ export const makeSession = <R>(
   Effect.gen(function* constructSession() {
     const lock = yield* Semaphore.make(1);
     const vault = makeVault(encryptionKey);
+    const replaceConnection = (event: Parameters<typeof transitionConnection>[0]) => {
+      const { record, alarmAt } = transitionConnection(event);
+      return storage.write(record, alarmAt);
+    };
     const commit = (record: SessionRecord, event: Parameters<typeof transitionRenewal>[1]) =>
       Effect.fromResult(transitionRenewal(record, event)).pipe(
         Effect.flatMap((next) =>
@@ -270,7 +275,7 @@ export const makeSession = <R>(
       dcChargerSettings: readStationInput(client.dcChargerSettings),
       deviceInfo: readStationInput(client.deviceInfo),
       deviceValues: readStationInput(client.deviceValues),
-      disconnect: lock.withPermits(1)(storage.write(emptySession, null)),
+      disconnect: lock.withPermits(1)(replaceConnection({ type: "disconnect" })),
       energyCapabilities: readStation(client.energyCapabilities),
       energyFlow: readStation(client.energyFlow),
       energyHistory: readStationInput(client.energyHistory),
@@ -286,19 +291,13 @@ export const makeSession = <R>(
               Redacted.make(Redacted.value(tokens).accessToken),
             );
             const { expiresAt } = Redacted.value(tokens);
-            yield* storage.write(
-              {
-                ...emptySession,
-                session: {
-                  connectionId: crypto.randomUUID(),
-                  expiresAt,
-                  phase: "ready",
-                  secret: yield* encryptTokens(tokens),
-                  stationId: enrollment.stationId,
-                },
-              },
-              expiresAt - refreshMarginMs,
-            );
+            yield* replaceConnection({
+              type: "enrolled",
+              connectionId: crypto.randomUUID(),
+              expiresAt,
+              secret: yield* encryptTokens(tokens),
+              stationId: enrollment.stationId,
+            });
             return yield* health;
           }),
         ),

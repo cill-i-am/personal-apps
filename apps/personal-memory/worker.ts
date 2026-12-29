@@ -1,5 +1,8 @@
 import { and, DrizzleQueryError, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
+import type { NonEmptyReadonlyArray } from "effect/Array";
+import { isReadonlyArrayNonEmpty } from "effect/Array";
+import type { TaggedEnum } from "effect/Data";
 import * as Effect from "effect/Effect";
 import { catch as recoverStatus, forEach as traverse } from "effect/Effect";
 import * as S from "effect/Schema";
@@ -37,11 +40,13 @@ const db = <A>(run: () => Promise<A>) =>
     try: run,
     catch: (error) => {
       const cause = error instanceof DrizzleQueryError ? error.cause : error;
-      return cause instanceof Error &&
+      const status: 409 | 500 =
+        cause instanceof Error &&
         cause.message ===
           "D1_ERROR: UNIQUE constraint failed: records.project, records.id: SQLITE_CONSTRAINT (extended: SQLITE_CONSTRAINT_PRIMARYKEY)"
-        ? 409
-        : 500;
+          ? 409
+          : 500;
+      return status;
     },
   });
 const storedRow = (r: typeof record.Type) => ({
@@ -49,7 +54,22 @@ const storedRow = (r: typeof record.Type) => ({
   id: r.id,
   body: JSON.stringify(r),
 });
-const restoreBatch = async (d: ReturnType<typeof drizzle>, rows: typeof archive.Type.records) => {
+type Restore = TaggedEnum<{
+  Pending: { rows: NonEmptyReadonlyArray<typeof record.Type> };
+  Restored: { count: number };
+  Failed: { status: 409 | 500 };
+}>;
+type Pending = Extract<Restore, { _tag: "Pending" }>;
+const planRestore = ({ records }: typeof archive.Type) =>
+  (isReadonlyArrayNonEmpty(records)
+    ? { _tag: "Pending", rows: records }
+    : { _tag: "Restored", count: 0 }) satisfies Restore;
+const finishRestore = (pending: Pending, event: "Committed" | 409 | 500) =>
+  (event === "Committed"
+    ? { _tag: "Restored", count: pending.rows.length }
+    : { _tag: "Failed", status: event }) satisfies Restore;
+
+const restoreBatch = async (d: ReturnType<typeof drizzle>, { rows }: Pending) => {
   const rowsPerD1Statement = 33;
   const statement = (start: number) =>
     d.insert(recordsTable).values(rows.slice(start, start + rowsPerD1Statement).map(storedRow));
@@ -96,11 +116,20 @@ const handle = (req: Request, binding: D1Database) =>
       );
     }
     if (req.method === "POST" && pathname === "/restore") {
-      const data = yield* decode(archive, yield* body());
-      if (data.records.length > 0) {
-        yield* db(async () => await restoreBatch(d, data.records));
+      const plan = planRestore(yield* decode(archive, yield* body()));
+      const result =
+        plan._tag === "Pending"
+          ? yield* db(async () => await restoreBatch(d, plan)).pipe(
+              Effect.match({
+                onSuccess: () => finishRestore(plan, "Committed"),
+                onFailure: (status) => finishRestore(plan, status),
+              }),
+            )
+          : plan;
+      if (result._tag === "Failed") {
+        return yield* Effect.fail(result.status);
       }
-      return Response.json({ restored: data.records.length });
+      return Response.json({ restored: result.count });
     }
     if (pathname !== "/records") {
       return yield* Effect.fail(404);

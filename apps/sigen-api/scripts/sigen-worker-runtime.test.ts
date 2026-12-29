@@ -261,6 +261,12 @@ it("runs the actual Sigen bundle, encrypted RPC and three scheduled renewals in 
     const limited = makeRuntime(false, 30, path.join(persistence, "rate-limit"));
     try {
       const url = new URL("/openapi.json", await limited.ready);
+      const limitWindowMs = 60_000;
+      await vi.waitUntil(() => limitWindowMs - (Date.now() % limitWindowMs) >= 10_000, {
+        interval: 100,
+        timeout: 12_000,
+      });
+      const windowStart = Math.floor(Date.now() / limitWindowMs);
       await Effect.runPromise(
         Effect.forEach(
           Array.from({ length: 31 }, (_, count) => count),
@@ -276,6 +282,7 @@ it("runs the actual Sigen bundle, encrypted RPC and three scheduled renewals in 
           { concurrency: 1, discard: true },
         ),
       );
+      expect(Math.floor(Date.now() / limitWindowMs)).toBe(windowStart);
       expect(lastProviderTrafficAt).toBe(0);
     } finally {
       await limited.dispose();

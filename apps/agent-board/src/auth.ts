@@ -8,6 +8,7 @@ import { jwt } from "better-auth/plugins";
 import { Schema } from "effect";
 import { FaultError } from "./fault.ts";
 import { readJson } from "./request.ts";
+import { ownerId, ownerFreshAgeSeconds, ownerSession, registrationStep } from "./owner.ts";
 import { actorRegistry } from "./actors.ts";
 
 export interface AuthEnv {
@@ -35,11 +36,11 @@ const ClientInput = Schema.Struct({
 });
 const BootstrapInput = Schema.Struct({ secret: Schema.String });
 const RevokeInput = Schema.Struct({ clientId: Schema.String });
-const ownerId = "board-owner";
+
 const enrollmentCookie = "board-enrollment";
 const workspace = "preview";
 const enrollmentDurationSeconds = 600;
-const ownerFreshAgeSeconds = 300;
+
 const ownerJsonLimit = 8192;
 const utf8 = new TextEncoder();
 const hash = async (value: string) => {
@@ -67,10 +68,6 @@ const sameOrigin = (request: Request, env: AuthEnv) =>
   request.headers.get("origin") === configuredOrigin(env);
 const bad = (message: string, status = 400) =>
   Response.json({ error: message }, { status, headers: { "cache-control": "no-store" } });
-const sessionIsFresh = (createdAt: Date) => {
-  const age = Date.now() - createdAt.getTime();
-  return age >= 0 && age < ownerFreshAgeSeconds * 1000;
-};
 const staleOwner = () =>
   Response.json(
     { error: "Sign in again with your passkey to continue", code: "SESSION_NOT_FRESH" },
@@ -148,13 +145,14 @@ export const createBoardAuth = (env: AuthEnv) => {
               throw new APIError("FORBIDDEN", { message: "Enrollment denied" });
             }
             const session = await getAuthoritativeSessionFromCtx(ctx);
-            if (session?.user.id === ownerId) {
-              if (!sessionIsFresh(new Date(session.session.createdAt))) {
-                throw new APIError("FORBIDDEN", {
-                  message: "Sign in again with your passkey to continue",
-                  code: "SESSION_NOT_FRESH",
-                });
-              }
+            const step = registrationStep(ownerSession(session, Date.now()));
+            if (step === "Reauthenticate") {
+              throw new APIError("FORBIDDEN", {
+                message: "Sign in again with your passkey to continue",
+                code: "SESSION_NOT_FRESH",
+              });
+            }
+            if (step === "AddPasskey") {
               return;
             }
             const digest = await enrollmentHash(env, ctx.headers);
@@ -205,10 +203,11 @@ const requireFreshOwner = async (auth: ReturnType<typeof createBoardAuth>, reque
     headers: request.headers,
     query: { disableCookieCache: true },
   });
-  if (session?.user.id !== ownerId) {
+  const state = ownerSession(session, Date.now());
+  if (state._tag === "Absent") {
     return bad("Owner passkey authentication required", 401);
   }
-  return sessionIsFresh(session.session.createdAt) ? null : staleOwner();
+  return state._tag === "Fresh" ? null : staleOwner();
 };
 
 const bootstrap = async (request: Request, env: AuthEnv) => {
@@ -414,8 +413,9 @@ const ownerPage = async (
     headers: request.headers,
     query: { disableCookieCache: true },
   });
-  if (session?.user.id === ownerId) {
-    if (!sessionIsFresh(session.session.createdAt)) {
+  const state = ownerSession(session, Date.now());
+  if (state._tag !== "Absent") {
+    if (state._tag === "Stale") {
       return htmlPage(
         "Owner sign-in required",
         '<p>Sign in again with your passkey to change credentials or OAuth grants.</p><a href="/sign-in">Sign in</a>',

@@ -1,5 +1,8 @@
 import type { DurableObjectStorage, SqlStorageValue } from "@cloudflare/workers-types";
+import type { Data } from "effect";
 import { Schema } from "effect";
+import { admitPoll, RATE_MAX } from "./poll-window.ts";
+import type { PollWindow } from "./poll-window.ts";
 import { EventError } from "./event-error.ts";
 import type { Identity } from "./board.ts";
 
@@ -8,8 +11,7 @@ export const EVENT_NAME = "message.created";
 const MAX_PAGE = 100;
 const MAX_CURSOR = 512;
 const REPLAY_MS = 7 * 24 * 60 * 60 * 1000;
-const RATE_WINDOW = 10_000;
-const RATE_MAX = 20;
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const invalid = () => new EventError(-32_602, "Invalid event parameters or cursor");
@@ -81,9 +83,32 @@ export const eventDefinition = (mode: "poll" | "webhook") => ({
   },
 });
 
+type CursorPlan = Data.TaggedEnum<{
+  Snapshot: { high: number; truncated: boolean };
+  Replay: { cursor: string; position: number };
+}>;
+const planCursor = (high: number, resume?: { cursor: string; position: number }) => {
+  if (!resume || resume.position > high) {
+    return { _tag: "Snapshot", high, truncated: resume !== undefined } satisfies CursorPlan;
+  }
+  return { _tag: "Replay", ...resume } satisfies CursorPlan;
+};
+const advanceCursor = (
+  replay: Extract<CursorPlan, { _tag: "Replay" }>,
+  start: number,
+  page: readonly Row[],
+) => {
+  const end = page.at(-1)?.seq ?? start;
+  return {
+    end,
+    retained: end === replay.position ? replay.cursor : undefined,
+    truncated: start > replay.position,
+  };
+};
+
 export class EventLedger {
   private key?: CryptoKey;
-  private readonly rates = new Map<string, { since: number; count: number }>();
+  private readonly rates = new Map<string, PollWindow>();
   private readonly storage: DurableObjectStorage;
   constructor(storage: DurableObjectStorage) {
     this.storage = storage;
@@ -192,22 +217,18 @@ export class EventLedger {
   }
   private limit(identity: Identity, now: number) {
     const principal = JSON.stringify([identity.actor, identity.clientId ?? "local"]);
-    const current = this.rates.get(principal);
-    if (current !== undefined && now - current.since < RATE_WINDOW) {
-      if (current.count >= RATE_MAX) {
-        throw new EventError(-32_025, "Poll rate limit reached", {
-          limit: "polls_per_10_seconds",
-          max: RATE_MAX,
-          retryAfterMs: Math.max(1, RATE_WINDOW - (now - current.since)),
-        });
-      }
-      current.count += 1;
-      return;
+    const decision = admitPoll(this.rates.get(principal), now);
+    if (decision._tag === "Limited") {
+      throw new EventError(-32_025, "Poll rate limit reached", {
+        limit: "polls_per_10_seconds",
+        max: RATE_MAX,
+        retryAfterMs: decision.retryAfterMs,
+      });
     }
-    if (this.rates.size >= 256) {
+    if (decision._tag === "Start" && this.rates.size >= 256) {
       this.rates.clear();
     }
-    this.rates.set(principal, { since: now, count: 1 });
+    this.rates.set(principal, decision.window);
   }
   async poll(identity: Identity, params: unknown) {
     const input = parsePoll(params);
@@ -221,27 +242,23 @@ export class EventLedger {
       )
       .toArray();
     const high = latest?.seq ?? 0;
-    if (input.cursor === null || input.cursor === undefined) {
+    const plan = planCursor(
+      high,
+      input.cursor === null || input.cursor === undefined
+        ? undefined
+        : { cursor: input.cursor, position: await this.open(identity, input.cursor) },
+    );
+    if (plan._tag === "Snapshot") {
       return {
         resultType: "complete",
         events: [],
-        cursor: await this.seal(identity, high),
-        truncated: false,
+        cursor: await this.seal(identity, plan.high),
+        truncated: plan.truncated,
         hasMore: false,
         nextPollMs: 30_000,
       };
     }
-    const position = await this.open(identity, input.cursor);
-    if (position > high) {
-      return {
-        resultType: "complete",
-        events: [],
-        cursor: await this.seal(identity, high),
-        truncated: true,
-        hasMore: false,
-        nextPollMs: 30_000,
-      };
-    }
+    const { position } = plan;
     const maxEvents = Math.min(input.maxEvents ?? 50, MAX_PAGE);
     const floor = now - Math.min(input.maxAgeMs ?? REPLAY_MS, REPLAY_MS);
     const [skipped] = sql
@@ -263,8 +280,8 @@ export class EventLedger {
       .toArray();
     const hasMore = rows.length > maxEvents;
     const page = rows.slice(0, maxEvents);
-    const end = page.at(-1)?.seq ?? start;
-    const cursor = end === position ? input.cursor : await this.seal(identity, end);
+    const next = advanceCursor(plan, start, page);
+    const cursor = next.retained ?? (await this.seal(identity, next.end));
     return {
       resultType: "complete",
       events: page.map((row) => ({
@@ -274,7 +291,7 @@ export class EventLedger {
         data: { message_id: row.message },
       })),
       cursor,
-      truncated: start > position,
+      truncated: next.truncated,
       hasMore,
       nextPollMs: page.length === 0 ? 30_000 : 5000,
     };

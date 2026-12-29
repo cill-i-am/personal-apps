@@ -31,6 +31,35 @@ interface Commit {
 
 export const refreshMarginMs = 60_000;
 
+export const emptySession: SessionRecord = {
+  renewals: [],
+  session: { phase: "disconnected" },
+  successfulRenewals: 0,
+};
+
+type ConnectionEvent = { type: "disconnect" } | ({ type: "enrolled" } & Omit<Ready, "phase">);
+
+export const transitionConnection: (event: ConnectionEvent) => Commit = (event) => {
+  switch (event.type) {
+    case "disconnect": {
+      return { alarmAt: null, record: emptySession };
+    }
+    case "enrolled": {
+      const { connectionId, expiresAt, secret, stationId } = event;
+      return {
+        alarmAt: expiresAt - refreshMarginMs,
+        record: {
+          ...emptySession,
+          session: { phase: "ready", connectionId, expiresAt, secret, stationId },
+        },
+      };
+    }
+    default: {
+      return absurd<never>(event);
+    }
+  }
+};
+
 const revoke: (record: SessionRecord) => Commit = (record) => ({
   alarmAt: null,
   record: { ...record, session: { phase: "reauthentication_required" } },
