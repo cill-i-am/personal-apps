@@ -14,7 +14,7 @@ import {
 } from "./app/persisted.ts";
 import { view } from "./app/domain.ts";
 import type { Parcel } from "./app/domain.ts";
-import { empty, begin, sync } from "./app/mail.ts";
+import { empty, begin, sync, evidence } from "./app/mail.ts";
 import type { State, Get, Rules } from "./app/mail.ts";
 
 export interface Env {
@@ -82,6 +82,13 @@ const presentParcel = (parcel: Parcel) => {
       .toSorted((a, b) => a.at.localeCompare(b.at)),
   };
 };
+const reviewState = (book: Book, key: string) => {
+  if (evidence(book.state, key)._tag !== "Review") {
+    return "Missing";
+  }
+  return book.dismissed.includes(key) ? "Dismissed" : "Pending";
+};
+
 export class Store {
   readonly env: Env;
   readonly tenant: string;
@@ -150,6 +157,18 @@ export class Store {
       Effect.runPromise,
     );
   }
+  async dismiss(key: string) {
+    const { book, version } = await this.load();
+    const state = reviewState(book, key);
+    if (state === "Missing") {
+      return false;
+    }
+    if (state === "Pending") {
+      book.dismissed.push(key);
+      await this.save(book, version);
+    }
+    return true;
+  }
   async reconcile(get: Get, rules: Rules, now = Math.floor(Date.now() / 1000)) {
     const { book, version } = await this.load();
     const { start, end } = begin(book.state, now);
@@ -186,7 +205,7 @@ export const present = (book: Book) => {
   const parcels = book.rows.map(presentParcel);
 
   const review = Object.entries(book.state.review)
-    .filter(([key]) => !book.dismissed.includes(key))
+    .filter(([key]) => reviewState(book, key) === "Pending")
     .map(([key, v]) => ({ key, ...v }));
   return {
     parcels,
