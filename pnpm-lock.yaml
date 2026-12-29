@@ -242,6 +242,9 @@ importers:
         specifier: 4.2.1
         version: 4.2.1
     devDependencies:
+      '@anomaly/tear':
+        specifier: 0.4.0
+        version: 0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))
       '@cloudflare/workers-types':
         specifier: 5.20261223.1
         version: 5.20261223.1
@@ -5297,6 +5300,18 @@ snapshots:
       effect: 4.2.1
       typescript: 5.9.3
       vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.19.5)(msw@3.0.13(@types/node@24.19.5)(supports-color@10.2.2)(typescript@5.9.3)(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  '@anomaly/tear@0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
+    optionalDependencies:
+      '@anomaly/tear-cli-darwin-arm64': 0.4.0
+      '@anomaly/tear-cli-darwin-x64': 0.4.0
+      '@anomaly/tear-cli-linux-arm64': 0.4.0
+      '@anomaly/tear-cli-linux-x64': 0.4.0
+      '@anomaly/tear-cli-win32-arm64': 0.4.0
+      '@anomaly/tear-cli-win32-x64': 0.4.0
+      effect: 4.2.1
+      typescript: 7.0.2
+      vitest: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
 
   '@anomaly/tear@0.4.0(effect@4.2.1)(typescript@7.0.2)(vitest@5.1.0(@opentelemetry/api@1.9.1)(@types/node@26.6.6)(msw@3.0.13(@types/node@26.6.6)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@26.6.6)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))':
     optionalDependencies:

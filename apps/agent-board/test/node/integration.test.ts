@@ -1,3 +1,4 @@
+import { gen, property } from "@anomaly/tear/pbt";
 import { strict as assert } from "node:assert";
 import { createHmac, randomBytes } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -412,6 +413,50 @@ await test("native Worker + SQLite DO + R2, end-to-end via MCP endpoint", async 
         );
       },
     );
+  } finally {
+    await mf.dispose();
+    await rm(persistence, { recursive: true, force: true });
+  }
+});
+
+await test("fanout replay preserves each recipient's independent first acknowledgement", async () => {
+  const persistence = await mkdtemp(path.join(tmpdir(), "board-fanout-"));
+  const mf = start(persistence);
+  let key = 0;
+  try {
+    await property(
+      gen.int({ min: 0, max: 1 }),
+      gen.int({ min: 1, max: 4 }),
+      async (index, retries, cx) => {
+        const firstActor = index === 0 ? "actorB" : "actorC";
+        const other = index === 0 ? "actorC" : "actorB";
+        cx.collect(firstActor);
+        key += 1;
+        const input = note(`fanout-${key}`, "fanout", [firstActor, other, firstActor]);
+        const { id } = await call(mf, "one-actorA", "send_message", input);
+        const initial = await call(mf, `one-${firstActor}`, "acknowledge", { id });
+        await denied(mf, "one-actorA", "acknowledge", { id }, 404);
+        await Promise.all(
+          Array.from({ length: retries }, async () => {
+            assert.deepEqual(
+              await call(mf, "one-actorA", "send_message", {
+                ...input,
+                recipients: [other, firstActor],
+              }),
+              { id, repeated: true },
+            );
+            assert.deepEqual(await call(mf, `one-${firstActor}`, "acknowledge", { id }), initial);
+          }),
+        );
+        const untouched = await call(mf, `one-${other}`, "read_message", { id });
+        assert.equal(untouched.acknowledgedAt, null);
+        const second = await call(mf, `one-${other}`, "acknowledge", { id });
+        const observed = await call(mf, `one-${other}`, "read_message", { id });
+        assert.equal(observed.acknowledgedAt, second.ack);
+        const again = await call(mf, `one-${firstActor}`, "read_message", { id });
+        assert.equal(again.acknowledgedAt, initial.ack);
+      },
+    ).check({ name: "board-fanout", seed: 935, maxRuns: 12, failureDir: "none" });
   } finally {
     await mf.dispose();
     await rm(persistence, { recursive: true, force: true });

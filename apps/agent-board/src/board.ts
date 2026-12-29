@@ -6,6 +6,8 @@ import type {
   SqlStorageValue,
 } from "@cloudflare/workers-types";
 import { DurableObject } from "cloudflare:workers";
+import { transition } from "./delivery.ts";
+import type { Delivery } from "./delivery.ts";
 import { Schema } from "effect";
 import { FaultError, reject } from "./fault.ts";
 import { readJson } from "./request.ts";
@@ -150,6 +152,7 @@ interface DeliveryRow {
   message: string;
   subscription: string;
   attempt: number;
+  next_at: number;
   created_at: number;
   secret: string;
   callback: string;
@@ -612,14 +615,33 @@ export class Board extends DurableObject<BoardEnv> {
       ? this.ctx.storage.deleteAlarm()
       : this.ctx.storage.setAlarm(Math.max(Date.now() + 1, row.due)));
   }
+  private applyDelivery(id: string, state: Delivery) {
+    if (state._tag === "Pending") {
+      this.sql.exec(
+        "UPDATE deliveries SET attempt=?,next_at=? WHERE id=? AND status='pending'",
+        state.attempt,
+        state.nextAt,
+        id,
+      );
+      return;
+    }
+    this.sql.exec(
+      "UPDATE deliveries SET attempt=?,status=? WHERE id=? AND status='pending'",
+      state.attempt,
+      state._tag.toLowerCase(),
+      id,
+    );
+  }
   private async deliver(delivery: DeliveryRow) {
+    const pending: Delivery = {
+      _tag: "Pending",
+      attempt: delivery.attempt,
+      nextAt: delivery.next_at,
+    };
     if (!this.env.SINK) {
       const { actor } = delivery;
       if (!actorRegistry(this.env.BOARD_ACTORS).includes(actor)) {
-        this.sql.exec(
-          `UPDATE deliveries SET status='expired' WHERE id=? AND status='pending'`,
-          delivery.id,
-        );
+        this.applyDelivery(delivery.id, transition(pending, { _tag: "Expire" }));
         return;
       }
       const grant =
@@ -631,10 +653,7 @@ export class Board extends DurableObject<BoardEnv> {
               .bind(delivery.client_id, actor)
               .first();
       if (!grant || this.callbackFor(actor) !== delivery.callback) {
-        this.sql.exec(
-          `UPDATE deliveries SET status='expired' WHERE id=? AND status='pending'`,
-          delivery.id,
-        );
+        this.applyDelivery(delivery.id, transition(pending, { _tag: "Expire" }));
         return;
       }
     }
@@ -657,30 +676,15 @@ export class Board extends DurableObject<BoardEnv> {
     } catch (error) {
       console.error("callback transport failed", error instanceof Error ? error.name : "unknown");
     }
-    const attempt = delivery.attempt + 1;
-    if (ok) {
-      this.sql.exec(
-        `UPDATE deliveries SET attempt=?,status='delivered' WHERE id=? AND status='pending'`,
-        attempt,
-        delivery.id,
-      );
-    } else if (!this.env.SINK && attempt >= 8) {
-      this.sql.exec(
-        `UPDATE deliveries SET attempt=?,status='failed' WHERE id=? AND status='pending'`,
-        attempt,
-        delivery.id,
-      );
-    } else {
-      this.sql.exec(
-        `UPDATE deliveries SET attempt=?,next_at=? WHERE id=? AND status='pending'`,
-        attempt,
-        Date.now() +
-          (this.env.SINK
-            ? Math.min(800, 100 * 2 ** attempt)
-            : Math.min(60_000, 1000 * 2 ** attempt)),
-        delivery.id,
-      );
-    }
+    this.applyDelivery(
+      delivery.id,
+      transition(
+        pending,
+        ok
+          ? { _tag: "Accepted" }
+          : { _tag: "Retry", now: Date.now(), sink: Boolean(this.env.SINK) },
+      ),
+    );
   }
   override async alarm() {
     this.sql.exec(
