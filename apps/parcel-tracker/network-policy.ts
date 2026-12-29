@@ -26,6 +26,11 @@ const checkRequest = (access: ts.Node) => {
   assert.equal(values.get("redirect"), '"error"');
 };
 
+const localModule = (file: string, specifier: string) => {
+  const local = path.join(path.dirname(file), specifier);
+  return /^\.{1,2}\//u.test(specifier) && !local.startsWith("..") && local.endsWith(".ts");
+};
+
 export const checkSource = (file: string, source: string) => {
   const entry = file === "index.ts";
   if (!entry) {
@@ -43,17 +48,18 @@ export const checkSource = (file: string, source: string) => {
       assert.ok(!moduleName || ts.isStringLiteral(moduleName));
       const specifier = moduleName?.text;
       if (specifier !== undefined) {
-        const local = path.join(path.dirname(file), specifier);
         const framework = ["apps", "apps/operations/approval"].includes(specifier);
         assert.ok(
           (entry && framework) ||
+            (file === "domain.ts" &&
+              node.getText() === 'import type { TaggedEnum } from "effect/Data";') ||
             (file === "persisted.ts" &&
               ['import { z } from "zod";', 'import { Data } from "effect";'].includes(
                 node.getText(),
               )) ||
             (file === "mail.ts" && node.getText() === 'import type { Data } from "effect";') ||
             (file === "mail.ts" && node.getText() === 'import { Predicate } from "effect";') ||
-            (/^\.{1,2}\//u.test(specifier) && !local.startsWith("..") && local.endsWith(".ts")),
+            localModule(file, specifier),
           `${file} imports ${specifier}`,
         );
       }
