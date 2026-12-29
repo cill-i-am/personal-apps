@@ -4,6 +4,7 @@ import { AlchemyContext, Stack, Stage } from "alchemy";
 import { ConfigProvider, Effect } from "effect";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SigenApi from "../src/worker.js";
+import { requireNativeBindings } from "./private-release.js";
 
 const input = "SIGEN_OWNER_LIMIT_NAMESPACE_ID";
 const expectedBinding = {
@@ -81,6 +82,10 @@ describe("existing native owner rate-limit deployment binding", () => {
     const plan = await Effect.runPromise(synthesize());
     expect(Object.keys(plan.resources)).toEqual(["SigenApi"]);
     const bindings = plan.bindings["SigenApi"] ?? [];
+    requireNativeBindings(bindings, "12345");
+    expect(() => {
+      requireNativeBindings(bindings, "54321");
+    }).toThrow("namespace mismatch");
     expect(bindings).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ sid: "SIGEN_OWNER_LIMIT", data: expectedBinding }),
