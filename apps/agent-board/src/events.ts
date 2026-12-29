@@ -1,6 +1,8 @@
 import type { DurableObjectStorage, SqlStorageValue } from "@cloudflare/workers-types";
 import type { Data } from "effect";
 import { Schema } from "effect";
+import { admitPoll, RATE_MAX } from "./poll-window.ts";
+import type { PollWindow } from "./poll-window.ts";
 import { EventError } from "./event-error.ts";
 import type { Identity } from "./board.ts";
 
@@ -9,8 +11,7 @@ export const EVENT_NAME = "message.created";
 const MAX_PAGE = 100;
 const MAX_CURSOR = 512;
 const REPLAY_MS = 7 * 24 * 60 * 60 * 1000;
-const RATE_WINDOW = 10_000;
-const RATE_MAX = 20;
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 const invalid = () => new EventError(-32_602, "Invalid event parameters or cursor");
@@ -107,7 +108,7 @@ const advanceCursor = (
 
 export class EventLedger {
   private key?: CryptoKey;
-  private readonly rates = new Map<string, { since: number; count: number }>();
+  private readonly rates = new Map<string, PollWindow>();
   private readonly storage: DurableObjectStorage;
   constructor(storage: DurableObjectStorage) {
     this.storage = storage;
@@ -216,22 +217,18 @@ export class EventLedger {
   }
   private limit(identity: Identity, now: number) {
     const principal = JSON.stringify([identity.actor, identity.clientId ?? "local"]);
-    const current = this.rates.get(principal);
-    if (current !== undefined && now - current.since < RATE_WINDOW) {
-      if (current.count >= RATE_MAX) {
-        throw new EventError(-32_025, "Poll rate limit reached", {
-          limit: "polls_per_10_seconds",
-          max: RATE_MAX,
-          retryAfterMs: Math.max(1, RATE_WINDOW - (now - current.since)),
-        });
-      }
-      current.count += 1;
-      return;
+    const decision = admitPoll(this.rates.get(principal), now);
+    if (decision._tag === "Limited") {
+      throw new EventError(-32_025, "Poll rate limit reached", {
+        limit: "polls_per_10_seconds",
+        max: RATE_MAX,
+        retryAfterMs: decision.retryAfterMs,
+      });
     }
-    if (this.rates.size >= 256) {
+    if (decision._tag === "Start" && this.rates.size >= 256) {
       this.rates.clear();
     }
-    this.rates.set(principal, { since: now, count: 1 });
+    this.rates.set(principal, decision.window);
   }
   async poll(identity: Identity, params: unknown) {
     const input = parsePoll(params);
