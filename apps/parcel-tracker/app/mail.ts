@@ -1,3 +1,4 @@
+import type { Data } from "effect";
 import { Predicate } from "effect";
 import { add, record, update } from "./domain.ts";
 import type { Parcel } from "./domain.ts";
@@ -31,9 +32,38 @@ export interface State {
 }
 export const empty: () => State = () => ({ seen: {}, review: {} });
 const H = 3600;
+type WindowState = Data.TaggedEnum<{
+  Ready: { through: number | undefined };
+  Pinned: { through: number | undefined; end: number };
+}>;
+const transitionWindow = {
+  Begin: (current: WindowState, now: number) => {
+    if (current._tag === "Pinned") {
+      return current;
+    }
+    const { through } = current;
+    return {
+      _tag: "Pinned",
+      through,
+      end: Math.min(now, (through ?? now) + 3 * H),
+    } satisfies WindowState;
+  },
+  Complete: (current: WindowState, end: number) => {
+    if (current._tag !== "Pinned" || end !== current.end) {
+      throw new Error("Invalid window");
+    }
+    return { _tag: "Ready", through: current.end } satisfies WindowState;
+  },
+};
+const checkpoint = ({ through, end }: State) =>
+  (end === undefined
+    ? { _tag: "Ready", through }
+    : { _tag: "Pinned", through, end }) satisfies WindowState;
+
 export const begin = (s: State, now: number) => {
-  s.end ??= Math.min(now, (s.through ?? now) + 3 * H);
-  return { start: (s.through ?? s.end - 3 * H) - 6 * H, end: s.end };
+  const next = transitionWindow.Begin(checkpoint(s), now);
+  s.end = next.end;
+  return { start: (next.through ?? next.end - 3 * H) - 6 * H, end: next.end };
 };
 const fingerprint = async (id: string) => {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(id));
@@ -483,7 +513,7 @@ export const sync = async (rows: Parcel[], state: State, get: Get, rules: Rules,
     state.seen[key] = Math.floor(ms / 1000);
     processed += 1;
   }
-  state.through = end;
+  state.through = transitionWindow.Complete(checkpoint(state), end).through;
   delete state.end;
   state.seen = Object.fromEntries(
     Object.entries(state.seen).filter(([, timestamp]) => timestamp >= end - 6 * H),
