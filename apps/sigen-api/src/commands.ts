@@ -70,6 +70,41 @@ const activeGrant = (book: CommandBook, command: Command) =>
         JSON.stringify(approvalScope(command.review.stationId, command.review.change)),
   );
 
+type Preparation = { type: "replay"; command: Command } | { type: "inspect" };
+
+const planPreparation: (
+  book: CommandBook,
+  input: typeof PrepareCommandInput.Type,
+) => Result.Result<Preparation, SigenFailure> = (book, input) => {
+  const existing = book.commands.find((item) => item.review.commandId === input.commandId);
+  if (existing !== undefined) {
+    if (
+      existing.review.stationId !== input.stationId ||
+      JSON.stringify(existing.review.change) !== JSON.stringify(input.change)
+    ) {
+      return Result.fail(failure("Conflict"));
+    }
+    return Result.succeed({ type: "replay", command: existing });
+  }
+  return book.commands.length >= 256
+    ? Result.fail(failure("RateLimited"))
+    : Result.succeed({ type: "inspect" });
+};
+
+const prepareReviewed: (book: CommandBook, review: Command["review"]) => Command = (
+  book,
+  review,
+) => {
+  const command: Command = { phase: { status: "prepared" }, review };
+  const grant = activeGrant(book, command);
+  return grant === undefined
+    ? command
+    : {
+        ...command,
+        phase: { approval: { grantId: grant.grantId, kind: "grant" }, status: "approved" },
+      };
+};
+
 type BookEvent =
   | { type: "connect"; book: CommandBook | null; connectionId: string }
   | { type: "remember"; book: CommandBook; grant: typeof ApprovalGrant.Type }
@@ -272,18 +307,9 @@ export const makeCommands = <R>(
       connection.run(input.stationId, (token, connectionId) =>
         Effect.gen(function* prepareCommand() {
           const book = yield* bookFor(connectionId);
-          const existing = book.commands.find((item) => item.review.commandId === input.commandId);
-          if (existing !== undefined) {
-            if (
-              existing.review.stationId !== input.stationId ||
-              JSON.stringify(existing.review.change) !== JSON.stringify(input.change)
-            ) {
-              return yield* failure("Conflict");
-            }
-            return existing;
-          }
-          if (book.commands.length >= 256) {
-            return yield* failure("RateLimited");
+          const plan = yield* Effect.fromResult(planPreparation(book, input));
+          if (plan.type === "replay") {
+            return plan.command;
           }
           const current = yield* client.inspectControl(input.stationId, input.change, token);
           yield* client.validateControl(input.stationId, input.change, current, token);
@@ -294,24 +320,10 @@ export const makeCommands = <R>(
             expiresAt: preparedAt + 300_000,
             preparedAt,
           };
-          const command: Command = {
-            phase: { status: "prepared" },
-            review: {
-              ...review,
-              reviewFingerprint: yield* fingerprint(review),
-            },
-          };
-          const grant = activeGrant(book, command);
-          const result: Command =
-            grant === undefined
-              ? command
-              : {
-                  ...command,
-                  phase: {
-                    approval: { grantId: grant.grantId, kind: "grant" },
-                    status: "approved",
-                  },
-                };
+          const result = prepareReviewed(book, {
+            ...review,
+            reviewFingerprint: yield* fingerprint(review),
+          });
           yield* storage.write({
             ...book,
             commands: [...book.commands, result],

@@ -452,3 +452,66 @@ propTest(
     );
   }),
 );
+
+const preparationAction = gen.constantFrom("replay", "change", "new", "replace");
+propTest(
+  "full command history rejects new IDs but replays saved reviews without provider work",
+  { seed: 170_424, maxRuns: 24, failureDir: "none" },
+  property(gen.array(preparationAction, { minLength: 1, maxLength: 5 }), async (steps) => {
+    const f = await fixture();
+    const prepared = await f.prepare();
+    const initial = f.book();
+    if (!initial) {
+      throw new Error("Missing saved preparation");
+    }
+    const full = {
+      ...initial,
+      commands: [
+        prepared,
+        ...Array.from({ length: 255 }, () => ({
+          ...prepared,
+          review: { ...prepared.review, commandId: crypto.randomUUID() },
+        })),
+      ],
+    };
+    f.setBook(full);
+    let replaced = false;
+    f.client.inspectControl = () => Effect.die("Unexpected inspection");
+    await run(
+      Effect.gen(function* prepareHistory() {
+        for (const step of steps) {
+          if (step === "replace") {
+            f.reconnect();
+            replaced = true;
+          }
+          const result = yield* Effect.result(
+            f.make().prepareCommand({
+              stationId,
+              commandId: step === "new" ? crypto.randomUUID() : prepared.review.commandId,
+              change:
+                step === "change"
+                  ? { operation: "set_backup_reserve", reservePercent: 30 }
+                  : change,
+            }),
+          );
+          if (step === "change" || step === "new") {
+            expect(result).toMatchObject({
+              failure: { reason: step === "new" ? "RateLimited" : "Conflict" },
+            });
+          } else {
+            expect(result).toMatchObject({
+              success: {
+                review: prepared.review,
+                phase: replaced
+                  ? { status: "rejected", reason: "AuthenticationRequired" }
+                  : prepared.phase,
+              },
+            });
+          }
+          expect(f.book()).toBe(full);
+          expect(f.dispatches()).toBe(0);
+        }
+      }),
+    );
+  }),
+);
