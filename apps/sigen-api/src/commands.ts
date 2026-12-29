@@ -18,7 +18,7 @@ import {
   approvalScope,
   Command,
 } from "@personal/sigen/controls";
-import { Clock, Effect, Schema, absurd } from "effect";
+import { Clock, Effect, Result, Schema, absurd } from "effect";
 import type { Redacted } from "effect";
 
 import { invalidateApproval, planExecution, transitionCommand } from "./command-machine.js";
@@ -70,6 +70,45 @@ const activeGrant = (book: CommandBook, command: Command) =>
         JSON.stringify(approvalScope(command.review.stationId, command.review.change)),
   );
 
+type BookEvent =
+  | { type: "connect"; book: CommandBook | null; connectionId: string }
+  | { type: "remember"; book: CommandBook; grant: typeof ApprovalGrant.Type }
+  | { type: "revoke"; book: CommandBook; input: typeof RevokeApprovalInput.Type };
+
+const transitionBook: (event: BookEvent) => Result.Result<CommandBook, SigenFailure> = (event) => {
+  switch (event.type) {
+    case "connect": {
+      const { book, connectionId } = event;
+      return Result.succeed(
+        book?.connectionId === connectionId
+          ? book
+          : {
+              commands: (book?.commands ?? []).map(invalidateApproval),
+              connectionId,
+              grants: [],
+            },
+      );
+    }
+    case "remember": {
+      const { book, grant } = event;
+      const grants = [...book.grants.filter((item) => item.grantId !== grant.grantId), grant];
+      return grants.length > 32
+        ? Result.fail(failure("RateLimited"))
+        : Result.succeed({ ...book, grants });
+    }
+    case "revoke": {
+      const { book, input } = event;
+      const grants = book.grants.filter(
+        (grant) => !(grant.grantId === input.grantId && grant.scope.stationId === input.stationId),
+      );
+      return Result.succeed({ ...book, grants });
+    }
+    default: {
+      return absurd<never>(event);
+    }
+  }
+};
+
 /** All operations run under the account session lock. A saved dispatch marker is never replayed. */
 export const makeCommands = <R>(
   storage: CommandStorage<R>,
@@ -84,17 +123,9 @@ export const makeCommands = <R>(
       enabledActiveProfileLimits.includes(activeProfileLimitScope(change.setting)));
   const bookFor = (connectionId: string) =>
     storage.read.pipe(
-      Effect.map((book) => {
-        const checkedResult: CommandBook =
-          book?.connectionId === connectionId
-            ? book
-            : {
-                commands: (book?.commands ?? []).map(invalidateApproval),
-                connectionId,
-                grants: [],
-              };
-        return checkedResult;
-      }),
+      Effect.flatMap((book) =>
+        Effect.fromResult(transitionBook({ type: "connect", book, connectionId })),
+      ),
     );
 
   const save = (book: CommandBook, command: Command) =>
@@ -165,11 +196,8 @@ export const makeCommands = <R>(
               now,
             }),
           );
-          const grants = [...book.grants.filter((item) => item.grantId !== grant.grantId), grant];
-          if (grants.length > 32) {
-            return yield* failure("RateLimited");
-          }
-          return yield* save({ ...book, grants }, approved);
+          const next = yield* Effect.fromResult(transitionBook({ type: "remember", book, grant }));
+          return yield* save(next, approved);
         }),
       ),
     executeCommand: (input: typeof CommandInput.Type) =>
@@ -295,12 +323,9 @@ export const makeCommands = <R>(
       connection.run(input.stationId, (_token, connectionId) =>
         Effect.gen(function* revokeApproval() {
           const book = yield* bookFor(connectionId);
-          const grants = book.grants.filter(
-            (grant) =>
-              !(grant.grantId === input.grantId && grant.scope.stationId === input.stationId),
-          );
-          yield* storage.write({ ...book, grants });
-          return { grants };
+          const next = yield* Effect.fromResult(transitionBook({ type: "revoke", book, input }));
+          yield* storage.write(next);
+          return { grants: next.grants };
         }),
       ),
   };
