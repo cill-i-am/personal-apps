@@ -1,6 +1,7 @@
 import { inSequence } from "./test-sequence.ts";
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gen, property } from "@anomaly/tear/pbt";
 import { chromium } from "playwright";
 import headless from "@sparticuz/chromium";
 import { openBoard } from "./browser-host.ts";
@@ -102,6 +103,30 @@ try {
     await ui.click("Review");
     assert.doesNotMatch(await ui.text(), /Acknowledge/u);
     assert.equal(await ui.mounts(), 1);
+  });
+  await test("a refresh reply cannot override a newer host publication", async (t) => {
+    const ui = await open(t);
+    await property(
+      gen.array(gen.constantFrom("empty", "valid", "invalid"), { minLength: 1, maxLength: 4 }),
+      async (updates) => {
+        await ui.publish(board);
+        await ui.click("Refresh");
+        await inSequence(updates, async (update) => {
+          await ui.publish(
+            update === "invalid"
+              ? {}
+              : { ...board, parcels: update === "empty" ? [] : [parcel("Latest")] },
+          );
+        });
+        await ui.respond({ content: [], isError: true });
+        const text = await ui.text();
+        const last = updates.findLast((entry) => entry !== "invalid");
+        assert.equal(text.includes("Could not complete"), last === undefined);
+        assert.equal(text.includes("Latest"), last === "valid");
+        assert.equal(text.includes("Shop"), last === undefined);
+        assert.equal(text.includes("No parcels in this view"), last === "empty");
+      },
+    ).check({ name: "parcel-host", seed: 271_831, maxRuns: 10, failureDir: "none" });
   });
   await test("new host data survives an older refresh", async (t) => {
     const ui = await open(t);

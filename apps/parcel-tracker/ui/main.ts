@@ -61,8 +61,7 @@ const def = Html.component({
     data: Board,
     tab: s,
     selected: s,
-    error: S.Boolean,
-    pending: S.Boolean,
+    phase: S.Literals(["Ready", "Loading", "Failed"]),
   }),
   message: Msg,
 });
@@ -104,18 +103,16 @@ const tracker = def
       data: $.props.data,
       tab: "Open",
       selected: "",
-      error: false,
-      pending: false,
+      phase: "Ready",
     }),
     update: {
       Toggle: ($, { id }) => $.evolve({ selected: $.model.selected === id ? "" : id }),
       Filter: ($, { tab }) => $.evolve({ tab }),
-      Run: ($, { name, key }) =>
-        $.evolve({ error: false, pending: true }).run(Load.make({ name, key })),
-      Pushed: ($, { data }) => $.evolve({ data, error: false, pending: false }),
+      Run: ($, { name, key }) => $.evolve({ phase: "Loading" }).run(Load.make({ name, key })),
+      Pushed: ($, { data }) => $.evolve({ data, phase: "Ready" }),
       Loaded: ($, { data, key }) => {
-        if ($.model.pending) {
-          return $.evolve({ data, pending: false });
+        if ($.model.phase === "Loading") {
+          return $.evolve({ data, phase: "Ready" });
         }
         if (!key) {
           return $.model;
@@ -126,7 +123,7 @@ const tracker = def
         });
       },
       Failed: ($, { key }) =>
-        $.model.pending || key ? $.evolve({ error: true, pending: false }) : $.model,
+        $.model.phase === "Loading" || key ? $.evolve({ phase: "Failed" }) : $.model,
     },
     view: def.view((h, m) => {
       const d = m.data;
@@ -230,7 +227,7 @@ const tracker = def
                 "Every three hours, sample messages are matched to orders. Open Review to see exceptions and carrier checks.",
               )
           : null,
-        m.error
+        m.phase === "Failed"
           ? h.p
               .class("alert")
               .children("Could not complete this action. Your last view is still here.")
