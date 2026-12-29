@@ -29,6 +29,7 @@
     "apps/agent-board/**",
     "apps/sigen-api/**",
     "packages/sigen/**",
-    "apps/personal-memory/**"
+    "apps/personal-memory/**",
+    "apps/house-visualiser/**"
   ]
 }

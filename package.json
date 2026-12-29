@@ -3,13 +3,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "check": "tsrs --project tsconfig.json --noEmit && pnpm --filter @personal/agent-board check && pnpm --filter @personal/sigen check && pnpm --filter @personal/sigen-api check && pnpm --filter @meal-planner/transcription check && pnpm --filter @personal/personal-memory check",
+    "check": "tsrs --project tsconfig.json --noEmit && pnpm --filter @personal/agent-board check && pnpm --filter @personal/sigen check && pnpm --filter @personal/sigen-api check && pnpm --filter @meal-planner/transcription check && pnpm --filter @personal/personal-memory check && pnpm --filter @personal/house-visualiser check",
     "lint": "OXLINT_TSGOLINT_PATH=./node_modules/.bin/tsrs-lint oxlint --type-aware --deny-warnings --report-unused-disable-directives .",
     "format:check": "oxfmt --check .",
     "boundaries": "node scripts/check-boundaries.ts",
-    "test": "vitest run --exclude \"apps/parcel-tracker/*.test.mjs\" --exclude \"apps/parcel-tracker/ci/*.test.mjs\" --exclude \"apps/agent-board/test/node/*.test.ts\" --exclude \"apps/agent-board/test/*.test.ts\" --exclude \"apps/sigen-api/**/*.test.ts\" --exclude \"packages/sigen/**/*.test.ts\" --exclude \"apps/personal-memory/*.test.ts\"",
+    "test": "vitest run --exclude \"apps/parcel-tracker/*.test.mjs\" --exclude \"apps/parcel-tracker/ci/*.test.mjs\" --exclude \"apps/agent-board/test/node/*.test.ts\" --exclude \"apps/agent-board/test/*.test.ts\" --exclude \"apps/sigen-api/**/*.test.ts\" --exclude \"packages/sigen/**/*.test.ts\" --exclude \"apps/personal-memory/*.test.ts\" --exclude \"apps/house-visualiser/test/**/*\"",
     "verify": "pnpm verify:workspace && pnpm --filter @personal/parcel-tracker verify:built && pnpm --filter @personal/agent-board verify:built && pnpm --filter @personal/sigen build && pnpm --filter @personal/sigen test && pnpm --filter @personal/sigen-api verify && pnpm --filter @personal/personal-memory verify",
-    "verify:workspace": "pnpm --filter @personal/parcel-tracker build && pnpm --filter @personal/agent-board build && pnpm check && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test"
+    "verify:workspace": "pnpm --filter @personal/parcel-tracker build && pnpm --filter @personal/agent-board build && pnpm check && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test && pnpm --filter @personal/house-visualiser test && pnpm --filter @personal/house-visualiser test:worker"
   },
   "devDependencies": {
     "@interfere/landmines": "0.1.1",
