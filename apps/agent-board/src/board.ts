@@ -6,6 +6,7 @@ import type {
   SqlStorageValue,
 } from "@cloudflare/workers-types";
 import { DurableObject } from "cloudflare:workers";
+import { decideSubscription, verifyChallenge } from "./subscription.ts";
 import { acknowledge, nextWakeup, verifiedUntil } from "./recipient.ts";
 import { decideSend, decideTask } from "./message.ts";
 import type { StoredTask, TaskCommand } from "./message.ts";
@@ -530,7 +531,8 @@ export class Board extends DurableObject<BoardEnv> {
     );
     const response = await this.postCallback(request);
     const proof: unknown = await readJson(response, 1024).catch(() => null);
-    if (!response.ok || JSON.stringify(proof) !== JSON.stringify({ challenge })) {
+    const verified = verifyChallenge(id, existing !== undefined, response.ok, challenge, proof);
+    if (verified._tag === "InvalidProof") {
       return reject(400, "callback verification failed");
     }
     const expires = verifiedUntil(Date.now(), Boolean(this.env.SINK));
@@ -542,7 +544,7 @@ export class Board extends DurableObject<BoardEnv> {
           clientId,
         )
         .toArray();
-      if (current && current.id !== id) {
+      if (decideSubscription(current?.id, verified) !== "Commit") {
         reject(409, "subscription changed during verification");
       }
       this.sql.exec(
@@ -559,16 +561,15 @@ export class Board extends DurableObject<BoardEnv> {
     return { id, refreshBefore: new Date(expires).toISOString(), cursor: null, truncated: false };
   }
   private async unsubscribe(identity: Identity, id: string) {
-    if (
-      !this.sql
-        .exec(
-          "SELECT id FROM subscriptions WHERE actor=? AND client_id IS ? AND id=?",
-          identity.actor,
-          identity.clientId ?? null,
-          id,
-        )
-        .toArray()[0]
-    ) {
+    const [owned] = this.sql
+      .exec<{ id: string }>(
+        "SELECT id FROM subscriptions WHERE actor=? AND client_id IS ? AND id=?",
+        identity.actor,
+        identity.clientId ?? null,
+        id,
+      )
+      .toArray();
+    if (decideSubscription(owned?.id, { _tag: "Unsubscribe", id }) !== "Remove") {
       return reject(404, "subscription not found");
     }
     this.ctx.storage.transactionSync(() => {
