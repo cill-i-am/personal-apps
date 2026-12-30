@@ -1,0 +1,1 @@
+The compiler reports the files emitted by this build. Stale output from deleted sources may still be on disk. The package ignore file reopens only the directories and outputs in the compiler report, preserving local files while excluding obsolete siblings.

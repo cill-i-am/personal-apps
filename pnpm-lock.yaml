@@ -584,6 +584,27 @@ importers:
         specifier: 5.20261117.1
         version: 5.20261117.1
 
+  packages/effect-ui-route-tree:
+    devDependencies:
+      '@effect/ui':
+        specifier: https://pkg.pr.new/Effect-TS/ui/@effect/ui@7bff56b
+        version: https://pkg.pr.new/Effect-TS/ui/@effect/ui@7bff56b(effect@4.2.1)
+      effect:
+        specifier: 4.2.1
+        version: 4.2.1
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
+      playwright:
+        specifier: 1.66.1
+        version: 1.66.1
+      tsrs:
+        specifier: 7.1.0
+        version: 7.1.0
+      typescript:
+        specifier: 7.0.2
+        version: 7.0.2
+
   packages/native-http:
     dependencies:
       effect:
@@ -627,6 +648,12 @@ importers:
       vitest:
         specifier: 5.1.0
         version: 5.1.0(@opentelemetry/api@1.9.1)(@types/node@24.12.0)(msw@3.0.13(@types/node@24.12.0)(graphql@16.15.0)(supports-color@10.2.2)(typescript@7.0.2)(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1)))(vite@8.4.6(@types/node@24.12.0)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  scripts/router-policy:
+    devDependencies:
+      router-typescript:
+        specifier: npm:typescript@5.9.3
+        version: typescript@5.9.3
 
 packages:
 

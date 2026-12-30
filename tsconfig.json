@@ -23,6 +23,7 @@
     "packages/**/*.ts",
     "fixtures/**/*.ts",
     "scripts/**/*.ts",
+    "scripts/router-policy/*.mts",
     "oxlint.config.ts"
   ],
   "exclude": [

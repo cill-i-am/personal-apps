@@ -1,0 +1,138 @@
+import { Route } from "@effect/ui";
+import { Cause, Deferred, Effect, Exit, Fiber, Option, Schema, SchemaGetter, Scope } from "effect";
+import { TestClock } from "effect/testing";
+import { makePublicRead } from "effect-ui-route-tree/intent";
+
+const check = (condition: boolean, message: string) => {
+  if (!condition) {
+    throw new Error(message);
+  }
+};
+const tag = <A,>(value: Option.Option<A>) =>
+  Option.isSome(value) ? { cached: value.value } : { cached: null };
+
+const catalog = Route.union({
+  Detail: Route.make("/catalog/:record", { params: { record: Schema.Int } }),
+});
+const target = catalog.Detail({ params: { record: 41 } });
+export const primary = async () =>
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* runPrimary() {
+        const begun = yield* Deferred.make<undefined>();
+        const complete = yield* Deferred.make<undefined>();
+        const reads: number[] = [];
+        const cache = yield* makePublicRead(
+          (id: number) =>
+            Effect.gen(function* runCache() {
+              reads.push(id);
+              if (reads.length === 1) {
+                yield* Deferred.succeed(begun, undefined);
+                yield* Deferred.await(complete);
+              }
+              return `public:${id}:${reads.length}`;
+            }),
+          { capacity: 8, freshFor: "1 minute" },
+        );
+        const inspect: Effect.Effect<Option.Option<string>> = cache.readCached(
+          target.params.record,
+        );
+        const badKey = () =>
+          // @ts-expect-error a numeric decoded key cannot be inspected as a string
+          cache.readCached("41");
+        check(Option.isNone(yield* badKey()), "Malformed key started a read");
+        const missingProbe = yield* inspect.pipe(Effect.forkScoped({ startImmediately: true }));
+        if (missingProbe.pollUnsafe() === undefined) {
+          yield* Deferred.succeed(complete, undefined);
+          throw new Error("Missing inspection started a lookup");
+        }
+        const missing = tag(yield* Fiber.join(missingProbe));
+        const warm = yield* cache
+          .warm(target.params.record)
+          .pipe(Effect.forkScoped({ startImmediately: true }));
+        yield* Deferred.await(begun);
+        const pendingProbe = yield* inspect.pipe(Effect.forkScoped({ startImmediately: true }));
+        const completedWithoutLookup = pendingProbe.pollUnsafe() !== undefined;
+        yield* Deferred.succeed(complete, undefined);
+        yield* Fiber.join(warm);
+        check(completedWithoutLookup, "Cached inspection awaited a pending lookup");
+        const pending = tag(yield* Fiber.join(pendingProbe));
+        const settled = tag(yield* inspect);
+        yield* TestClock.adjust("1 minute");
+        const expired = tag(yield* inspect);
+        const beforeSelected = [...reads];
+        const selected = yield* cache.read(target.params.record);
+        const negative = yield* cache.read(99).pipe(Effect.map(Option.some));
+        return {
+          missing,
+          pending,
+          settled,
+          expired,
+          beforeSelected,
+          selected,
+          negative: tag(negative),
+          reads,
+        };
+      }),
+    ).pipe(Effect.provide(TestClock.layer())),
+  );
+
+const lang = Schema.Literals(["en", "EN", "ga", "GA"]).pipe(
+  Schema.decodeTo(Schema.Literals(["en", "ga"]), {
+    decode: SchemaGetter.transform((v) => (v === "en" || v === "EN" ? "en" : "ga")),
+    encode: SchemaGetter.transform((v) => v),
+  }),
+);
+const archive = Route.union({
+  Detail: Route.make("/archive/:shelf", {
+    params: { shelf: Schema.String },
+    search: { language: lang },
+  }),
+});
+const key = (r: typeof archive.Type) => ({ shelf: r.params.shelf, language: r.search.language });
+const first = Option.getOrThrow(archive.parse("/archive/%C3%89t%C3%A9?language=GA"));
+const alias = archive.Detail({ params: { shelf: "Été" }, search: { language: "ga" } });
+const other = archive.Detail({ params: { shelf: "Été" }, search: { language: "en" } });
+export const holdout = async () =>
+  await Effect.runPromise(
+    Effect.scoped(
+      Effect.gen(function* runHoldout() {
+        const owner = yield* Scope.make();
+        const closing = yield* Deferred.make<undefined>();
+        const permit = yield* Deferred.make<undefined>();
+        const reads: string[] = [];
+        const cache = yield* makePublicRead(
+          (value: ReturnType<typeof key>) =>
+            Effect.sync(() => {
+              const label = `${value.shelf}:${value.language}`;
+              reads.push(label);
+              return label;
+            }),
+          { capacity: 1, freshFor: "1 minute" },
+        ).pipe(Scope.provide(owner));
+        yield* cache.warm(key(first));
+        const canonical = tag(yield* cache.readCached(key(alias)));
+        const distinct = tag(yield* cache.readCached(key(other)));
+        yield* cache.warm(key(other));
+        const evicted = tag(yield* cache.readCached(key(first)));
+        const retained = tag(yield* cache.readCached(key(other)));
+        const prepared = cache.readCached(key(other));
+        yield* Scope.addFinalizer(
+          owner,
+          Deferred.succeed(closing, undefined).pipe(Effect.andThen(Deferred.await(permit))),
+        );
+        const close = yield* Scope.close(owner, Exit.void).pipe(
+          Effect.forkScoped({ startImmediately: true }),
+        );
+        yield* Deferred.await(closing);
+        const late = yield* Effect.exit(prepared);
+        yield* Deferred.succeed(permit, undefined);
+        yield* Fiber.join(close);
+        check(
+          Exit.isFailure(late) && Cause.hasInterruptsOnly(late.cause),
+          "closing owner must interrupt a prepared cached read",
+        );
+        return { canonical, distinct, evicted, retained, late: late._tag, reads };
+      }),
+    ).pipe(Effect.timeout("3 seconds")),
+  );
