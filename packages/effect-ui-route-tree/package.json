@@ -1,0 +1,74 @@
+{
+  "name": "effect-ui-route-tree",
+  "version": "0.30.0",
+  "private": true,
+  "description": "Scoped nested route lifecycles for Effect UI",
+  "homepage": "https://github.com/cill-i-am/effect-ui-route-tree#readme",
+  "bugs": {
+    "url": "https://github.com/cill-i-am/effect-ui-route-tree/issues"
+  },
+  "license": "MIT",
+  "author": "Cillian Barron",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cill-i-am/effect-ui-route-tree.git"
+  },
+  "files": [
+    "dist"
+  ],
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.js"
+    },
+    "./effect-ui": {
+      "types": "./dist/effect-ui.d.ts",
+      "import": "./dist/effect-ui.js",
+      "require": "./dist/effect-ui.js"
+    },
+    "./intent": {
+      "types": "./dist/intent.d.ts",
+      "import": "./dist/intent.js",
+      "require": "./dist/intent.js"
+    },
+    "./deferred": {
+      "types": "./dist/deferred.d.ts",
+      "import": "./dist/deferred.js",
+      "require": "./dist/deferred.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "import": "./dist/server.js",
+      "require": "./dist/server.js"
+    },
+    "./panes": {
+      "types": "./dist/panes.d.ts",
+      "import": "./dist/panes.js",
+      "require": "./dist/panes.js"
+    },
+    "./present": {
+      "types": "./dist/present.d.ts",
+      "import": "./dist/present.js",
+      "require": "./dist/present.js"
+    }
+  },
+  "scripts": {
+    "build": "tsrs -p tooling/tsconfig.json && node tooling/build.mts",
+    "test": "npm run build && tsrs -p test/tsconfig.json && tsrs -p test/tsconfig.json --exactOptionalPropertyTypes false && node --test test/*.test.mjs test/*.test.mts"
+  },
+  "devDependencies": {
+    "@effect/ui": "https://pkg.pr.new/Effect-TS/ui/@effect/ui@7bff56b",
+    "effect": "4.2.1",
+    "esbuild": "0.28.2",
+    "playwright": "1.66.1",
+    "tsrs": "7.1.0",
+    "typescript": "7.0.2"
+  },
+  "peerDependencies": {
+    "@effect/ui": "0.0.0",
+    "effect": "^4.1.6"
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "..",
+    "noEmit": true,
+    "declaration": false,
+    "types": ["node"],
+    "allowImportingTsExtensions": true,
+    "allowJs": true,
+    "lib": ["ES2023", "ES2024.Promise", "ES2026.Array", "DOM", "DOM.Iterable"]
+  },
+  "include": ["*.mts", "*.mjs", "../examples/*.mts"]
+}

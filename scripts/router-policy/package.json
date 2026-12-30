@@ -1,0 +1,8 @@
+{
+  "name": "@personal/router-policy",
+  "private": true,
+  "type": "module",
+  "devDependencies": {
+    "router-typescript": "npm:typescript@5.9.3"
+  }
+}
