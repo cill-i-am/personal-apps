@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { affectsWorkspace, workspacePaths } from "./parcel-affected.ts";
+import { affectsWorkspace, workspacePaths } from "./workspace-affected.ts";
 
 test("Tesco and its shared HTTP bridge form an independent verification target", () => {
   const app = "apps/tesco";

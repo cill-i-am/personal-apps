@@ -45,7 +45,12 @@ const readManifest = (path: string) => {
   ) {
     throw new Error(`Missing workspace package name: ${path}`);
   }
-  const names = ["dependencies", "devDependencies"] as const;
+  const names = [
+    "dependencies",
+    "devDependencies",
+    "optionalDependencies",
+    "peerDependencies",
+  ] as const;
   const deps = names.flatMap((name) => {
     const entry: unknown = Object.getOwnPropertyDescriptor(value, name)?.value;
     return typeof entry === "object" && entry !== null ? Object.keys(entry) : [];
@@ -171,9 +176,33 @@ const findPackageCycles = (graph: ReadonlyMap<string, ReadonlySet<string>>) => {
   return cycles;
 };
 
+const checkManifests = (units: ReturnType<typeof unitsAt>) => {
+  const findings: string[] = [];
+  const byName = new Map<string, (typeof units)[number]>();
+  for (const unit of units) {
+    if (byName.has(unit.name)) {
+      findings.push(
+        `duplicate workspace name: ${unit.name}. Give each workspace a unique package name.`,
+      );
+    }
+    byName.set(unit.name, unit);
+  }
+  for (const unit of units) {
+    for (const dependency of unit.dependencies) {
+      const target = byName.get(dependency);
+      if (target && !directionAllowed(unit.kind, target.kind)) {
+        findings.push(
+          `${unit.name} → ${dependency}: forbidden dependency direction. Remove the manifest edge or move reusable code into a package.`,
+        );
+      }
+    }
+  }
+  return findings;
+};
+
 export const checkWorkspace = (root: string) => {
   const units = unitsAt(root);
-  const findings: string[] = [];
+  const findings = checkManifests(units);
   const packages = units.filter((unit) => unit.kind === "packages");
   const packageNames = new Set(packages.map((unit) => unit.name));
   const packageGraph = new Map(

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { affectsWorkspace, workspacePaths } from "./parcel-affected.ts";
+import { affectsWorkspace, workspacePaths } from "./workspace-affected.ts";
 import { house, houseChanged } from "./house-affected.ts";
 
 test("House checks its actual workspace inputs but not unrelated app paths", () => {

@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { workspacePaths, affectsParcel, parcelChanged } from "./parcel-affected.ts";
+import { affectsParcel, parcelChanged } from "./parcel-affected.ts";
+import { workspacePaths } from "./workspace-affected.ts";
 
 const parcel = "apps/parcel-tracker";
 test("Parcel selection includes the workspace and its dependency closure", () => {

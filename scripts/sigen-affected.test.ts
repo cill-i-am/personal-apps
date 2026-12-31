@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { affectsWorkspace, workspacePaths } from "./parcel-affected.ts";
+import { affectsWorkspace, workspacePaths } from "./workspace-affected.ts";
 import { sigen, sigenChanged } from "./sigen-affected.ts";
 
 test("Sigen sees its real SDK closure and shared CI or dependency changes but not unrelated apps", () => {

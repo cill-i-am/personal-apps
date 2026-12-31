@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { affectsWorkspace, workspacePaths } from "./parcel-affected.ts";
+import { affectsWorkspace, workspacePaths } from "./workspace-affected.ts";
 import { board, boardChanged } from "./board-affected.ts";
 
 test("Board selection is isolated and fails closed on unknown base or missing selection", () => {

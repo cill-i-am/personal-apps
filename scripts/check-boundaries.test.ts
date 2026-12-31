@@ -11,6 +11,8 @@ interface FixtureUnit {
   name: string;
   deps: Record<string, string>;
   source: string;
+  peerDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
   exports?: Record<string, unknown>;
 }
 
@@ -49,7 +51,13 @@ const boundaryFixture =
         mkdirSync(target, { recursive: true });
         writeFileSync(
           path.resolve(target, "package.json"),
-          JSON.stringify({ name: unit.name, dependencies: unit.deps, exports: unit.exports }),
+          JSON.stringify({
+            name: unit.name,
+            dependencies: unit.deps,
+            peerDependencies: unit.peerDependencies,
+            optionalDependencies: unit.optionalDependencies,
+            exports: unit.exports,
+          }),
         );
         writeFileSync(path.resolve(target, "index.ts"), unit.source);
       }
@@ -350,3 +358,30 @@ it.each([{ import: "./dist/index.js" }, { default: "./dist/index.js" }])(
     expect(result).toBe("");
   },
 );
+
+it.each(["packages", "apps"])("rejects a manifest-only edge from %s to an app", (kind) => {
+  const unit = {
+    ...helper("export {};", { "@sample/second": "workspace:*" }),
+    path: `${kind}/helpers`,
+  };
+  expect(runBoundaryFixture("export {};", {}, [unit])).toContain(
+    "@sample/helpers → @sample/second: forbidden dependency direction",
+  );
+});
+
+it.each(["peerDependencies", "optionalDependencies"])(
+  "includes %s in cycle checks without a source import",
+  (field) => {
+    const unit = { ...helper("export {};"), [field]: { "@sample/shared": "workspace:*" } };
+    expect(
+      runBoundaryFixture("export {};", { "@sample/helpers": "workspace:*" }, [unit]),
+    ).toContain("package dependency cycle");
+    expect(runBoundaryFixture("export {};", {}, [unit])).toBe("");
+  },
+);
+
+it("rejects duplicate workspace names before resolving imports", () => {
+  expect(
+    runBoundaryFixture("export {};", {}, [{ ...helper("export {};"), name: "@sample/shared" }]),
+  ).toContain("duplicate workspace name: @sample/shared");
+});
