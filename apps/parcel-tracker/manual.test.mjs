@@ -86,6 +86,66 @@ await test("four personal imports are isolated from matching fixtures and replay
   const listParcelsResult = await run("list_parcels", { dataset: "synthetic" });
   assert.equal(listParcelsResult.parcels.length, 1);
 });
+await test("manual DPD ETA replay preserves shipment history until delivery proof", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(event.at) });
+  const { run } = setup();
+  const carrier = "dpd_ie";
+  const trackingId = "DPD-DEMO-ETA-1";
+  const { parcel: shipped } = await run("add_parcel", {
+    ...order,
+    carrier,
+    trackingId,
+    event: { ...event, status: "shipped", detail: "shipped" },
+  });
+  assert.ok(shipped);
+  const { id } = shipped;
+  assert.ok(typeof id === "string" && id.length > 0);
+  assert.equal(shipped.status, "shipped");
+  assert.equal(shipped.expectedDate, null);
+  const history = structuredClone(shipped.events);
+  assert.equal(history.length, 1);
+  assert.equal(history[0].status, "shipped");
+
+  const eta = { dataset, id, expectedDate: "2026-03-02" };
+  const { parcel: updated } = await run("update_parcel", eta);
+  const { parcel: replayed } = await run("update_parcel", eta);
+  assert.equal(updated.status, "shipped");
+  assert.equal(replayed.status, "shipped");
+  assert.deepEqual(updated.events, history);
+  assert.deepEqual(replayed.events, history);
+
+  t.mock.timers.setTime(Date.parse("2026-03-03T00:00:00Z"));
+  const { parcel: late } = await run("get_parcel", { id });
+  assert.equal(late.status, "delayed");
+  assert.equal(late.overdue, true);
+  assert.equal(late.deliveredAt, null);
+  assert.deepEqual(late.events, history);
+
+  const proof = {
+    ...event,
+    status: "delivered",
+    detail: "delivered",
+    at: new Date().toISOString(),
+  };
+  const input = { dataset, id, event: proof };
+  const { parcel: delivered } = await run("record_event", input);
+  const { parcel: repeated } = await run("record_event", input);
+  assert.equal(delivered.status, "delivered");
+  assert.equal(delivered.overdue, false);
+  assert.equal(delivered.deliveredAt, proof.at);
+  assert.equal(delivered.events.length, 2);
+  assert.deepEqual(delivered.events[0], history[0]);
+  assert.equal(delivered.events[1].status, "delivered");
+  assert.deepEqual(repeated, delivered);
+  const { parcels } = await run("list_parcels");
+  assert.deepEqual(parcels, [delivered]);
+  for (const parcel of [shipped, updated, replayed, late, delivered, repeated]) {
+    assert.equal(parcel.id, id);
+    assert.equal(parcel.carrier, carrier);
+    assert.equal(parcel.trackingId, trackingId);
+    assert.equal(parcel.expectedDate, parcel === shipped ? null : eta.expectedDate);
+  }
+});
 await test("real UTC date, normalized provenance, explicit scope and cross-dataset write guards", async () => {
   const { dispatch, run } = setup();
   const { parcel: p } = await run("add_parcel", {
