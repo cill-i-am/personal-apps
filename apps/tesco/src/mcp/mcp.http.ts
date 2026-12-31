@@ -1,6 +1,7 @@
+import { readJsonBytes } from "@personal-apps/native-http/body";
 import { createHash, timingSafeEqual } from "node:crypto";
 
-import { Effect, Redacted, Schema, Stream } from "effect";
+import { Effect, Redacted, Schema } from "effect";
 
 import { TescoSessionCredentials } from "../session/session.model.js";
 import type {
@@ -40,27 +41,7 @@ const response = (status: number, error: string) =>
 const invalid = () => ({ _tag: "InvalidTescoRequest" as const });
 const readJson = (request: Request) =>
   Effect.gen(function* decodeBoundedJson() {
-    const { body } = request;
-    if (body === null) {
-      return yield* Effect.fail(invalid());
-    }
-    let length = 0;
-    const chunks = yield* Stream.fromReadableStream({
-      evaluate: () => body,
-      onError: invalid,
-    }).pipe(
-      Stream.mapEffect((chunk) => {
-        length += chunk.byteLength;
-        return length > 65_536 ? Effect.fail(invalid()) : Effect.succeed(chunk);
-      }),
-      Stream.runCollect,
-    );
-    const bytes = new Uint8Array(length);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
+    const bytes = yield* readJsonBytes(request.body, invalid);
     const json = yield* Effect.try({
       catch: invalid,
       try: () => JSON.parse(new TextDecoder().decode(bytes)) as unknown,

@@ -1,8 +1,9 @@
+import { readJsonBytes } from "@personal-apps/native-http/body";
 import { createHash, timingSafeEqual } from "node:crypto";
 
 import { Enrollment, failure } from "@personal/sigen";
 import type { ConnectionStatus, SigenFailure } from "@personal/sigen";
-import { Effect, Redacted, Schema, Stream, absurd } from "effect";
+import { Effect, Redacted, Schema, absurd } from "effect";
 
 import { SigenCapabilities, findOperation } from "./contracts.js";
 import { handleMcp } from "./mcp.js";
@@ -28,27 +29,7 @@ const json = (value: object, status = 200) =>
   });
 export const readJson = (request: Request | Response) =>
   Effect.gen(function* readBoundedJson() {
-    const { body } = request;
-    if (body === null) {
-      return yield* failure("InvalidInput");
-    }
-    let length = 0;
-    const chunks = yield* Stream.fromReadableStream({
-      evaluate: () => body,
-      onError: () => failure("InvalidInput"),
-    }).pipe(
-      Stream.mapEffect((chunk) => {
-        length += chunk.byteLength;
-        return length > 65_536 ? Effect.fail(failure("InvalidInput")) : Effect.succeed(chunk);
-      }),
-      Stream.runCollect,
-    );
-    const bytes = new Uint8Array(length);
-    let offset = 0;
-    for (const chunk of chunks) {
-      bytes.set(chunk, offset);
-      offset += chunk.length;
-    }
+    const bytes = yield* readJsonBytes(request.body, () => failure("InvalidInput"));
     return yield* Effect.try({
       catch: () => failure("InvalidInput"),
       try: () => {

@@ -5,6 +5,8 @@ import { sigen, sigenChanged } from "./sigen-affected.ts";
 test("Sigen sees its real SDK closure and shared CI or dependency changes but not unrelated apps", () => {
   const units = workspacePaths("@personal/sigen-api...");
   expect(units).toContain(sigen);
+  expect(units).toContain("packages/native-http");
+  expect(affectsWorkspace(["packages/native-http/src/body.ts"], units, sigen)).toBe(true);
   expect(units).toContain("packages/sigen");
   expect(affectsWorkspace([`${sigen}/src/worker.ts`], units, sigen)).toBe(true);
   expect(affectsWorkspace(["packages/sigen/src/controls.ts"], units, sigen)).toBe(true);

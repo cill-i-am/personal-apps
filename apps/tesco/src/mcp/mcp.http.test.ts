@@ -274,6 +274,38 @@ describe("private Tesco MCP HTTP boundary", () => {
     }
   });
 
+  it("stops an unframed operator stream at the byte cap before enrollment", async () => {
+    const app = setup();
+    let cancelled = false;
+    let count = 0;
+    const init: RequestInit & { duplex: "half" } = {
+      body: new ReadableStream<Uint8Array>(
+        {
+          pull(controller) {
+            count += 1;
+            if (count > 2) {
+              controller.close();
+              return;
+            }
+            controller.enqueue(new Uint8Array(count === 1 ? 65_536 : 1));
+          },
+          cancel() {
+            cancelled = true;
+          },
+        },
+        { highWaterMark: 0 },
+      ),
+      duplex: "half",
+      headers: { authorization: `Bearer ${operatorToken}`, "content-type": "application/json" },
+      method: "POST",
+    };
+    const response = await app.fetch("https://tesco.test/admin/session", init);
+    expect(response.status).toBe(400);
+    expect(cancelled).toBe(true);
+    expect(count).toBe(2);
+    expect(app.enroll).not.toHaveBeenCalled();
+  });
+
   it("rejects browser origins and oversized operator uploads", async () => {
     const app = setup();
     const browser = await app.fetch("https://tesco.test/mcp", {

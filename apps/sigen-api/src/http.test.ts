@@ -488,6 +488,28 @@ describe("authenticated HTTP and MCP parity", () => {
     expect(calls).toEqual([input]);
   });
 
+  it("copies each consumed chunk before a streaming producer reuses its buffer", async () => {
+    const buffer = new Uint8Array(1);
+    const input = new TextEncoder().encode('[1,2,"€"]');
+    let index = 0;
+    const stream = new ReadableStream<Uint8Array>(
+      {
+        pull(controller) {
+          const byte = input[index];
+          if (byte === undefined) {
+            controller.close();
+            return;
+          }
+          buffer[0] = byte;
+          controller.enqueue(buffer);
+          index += 1;
+        },
+      },
+      { highWaterMark: 0 },
+    );
+    expect(await run(readJson(new Response(stream)))).toEqual([1, 2, "€"]);
+  });
+
   it.each(["request", "response"])(
     "rejects invalid %s streams with a typed failure",
     async (kind) => {

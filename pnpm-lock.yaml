@@ -443,6 +443,9 @@ importers:
       '@modelcontextprotocol/sdk':
         specifier: 1.32.2
         version: 1.32.2(supports-color@10.2.2)(zod@4.6.7)
+      '@personal-apps/native-http':
+        specifier: workspace:*
+        version: link:../../packages/native-http
       '@personal/sigen':
         specifier: workspace:*
         version: link:../../packages/sigen
