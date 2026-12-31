@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import { checkWorkspace } from "./check-boundaries.ts";
 
 interface FixtureUnit {
   path: string;
@@ -13,58 +14,73 @@ interface FixtureUnit {
   exports?: Record<string, unknown>;
 }
 
-const runBoundaryFixture = (
-  injectedSource: string,
-  sharedDeps: Record<string, string> = {},
-  extraUnits: FixtureUnit[] = [],
-) => {
-  const root = mkdtempSync(path.resolve(tmpdir(), "personal-apps-boundary-"));
-  try {
-    const units: FixtureUnit[] = [
-      {
-        path: "apps/first",
-        name: "@sample/first",
-        deps: { "@sample/shared": "workspace:*" },
-        source: 'import "@sample/shared";',
-      },
-      { path: "apps/second", name: "@sample/second", deps: {}, source: "export const value = 2;" },
-      { path: "packages/shared", name: "@sample/shared", deps: sharedDeps, source: injectedSource },
-      ...extraUnits,
-    ];
-    for (const unit of units) {
-      const target = path.resolve(root, unit.path);
-      mkdirSync(target, { recursive: true });
-      writeFileSync(
-        path.resolve(target, "package.json"),
-        JSON.stringify({ name: unit.name, dependencies: unit.deps, exports: unit.exports }),
-      );
-      writeFileSync(path.resolve(target, "index.ts"), unit.source);
+const boundaryFixture =
+  <T>(run: (root: string) => T) =>
+  (
+    injectedSource: string,
+    sharedDeps: Record<string, string> = {},
+    extraUnits: FixtureUnit[] = [],
+  ) => {
+    const root = mkdtempSync(path.resolve(tmpdir(), "personal-apps-boundary-"));
+    try {
+      const units: FixtureUnit[] = [
+        {
+          path: "apps/first",
+          name: "@sample/first",
+          deps: { "@sample/shared": "workspace:*" },
+          source: 'import "@sample/shared";',
+        },
+        {
+          path: "apps/second",
+          name: "@sample/second",
+          deps: {},
+          source: "export const value = 2;",
+        },
+        {
+          path: "packages/shared",
+          name: "@sample/shared",
+          deps: sharedDeps,
+          source: injectedSource,
+        },
+        ...extraUnits,
+      ];
+      for (const unit of units) {
+        const target = path.resolve(root, unit.path);
+        mkdirSync(target, { recursive: true });
+        writeFileSync(
+          path.resolve(target, "package.json"),
+          JSON.stringify({ name: unit.name, dependencies: unit.deps, exports: unit.exports }),
+        );
+        writeFileSync(path.resolve(target, "index.ts"), unit.source);
+      }
+      return run(root);
+    } finally {
+      rmSync(root, { force: true, recursive: true });
     }
-    return spawnSync(
-      process.execPath,
-      [fileURLToPath(new URL("check-boundaries.ts", import.meta.url)), root],
-      { encoding: "utf-8" },
-    );
-  } finally {
-    rmSync(root, { force: true, recursive: true });
-  }
-};
+  };
+
+const runCli = boundaryFixture((root) =>
+  spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("check-boundaries.ts", import.meta.url)), root],
+    { encoding: "utf-8" },
+  ),
+);
+const runBoundaryFixture = boundaryFixture((root) => checkWorkspace(root).join("\n"));
 
 it("accepts a declared app-to-package import", () => {
-  expect(runBoundaryFixture("export const value = 1;").status).toBe(0);
+  expect(runCli("export const value = 1;").status).toBe(0);
 });
 
 it("rejects a package importing a private app over the actual command line", () => {
-  const result = runBoundaryFixture('export { value } from "@sample/second";');
+  const result = runCli('export { value } from "@sample/second";');
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("forbidden dependency direction");
   expect(result.stderr).toContain("dependency not declared");
 });
 
 it("rejects a cross-package relative dynamic import over the actual command line", () => {
-  const result = runBoundaryFixture(
-    'export const load = () => import("../../apps/first/index.ts");',
-  );
+  const result = runCli('export const load = () => import("../../apps/first/index.ts");');
   expect(result.status).toBe(1);
   expect(result.stderr).toContain("cross-package relative import");
 });
@@ -82,15 +98,13 @@ it("accepts an acyclic declared package-to-package import", () => {
     { "@sample/helpers": "workspace:*" },
     [helper("export const value = 2;")],
   );
-  expect(result.status).toBe(0);
+  expect(result).toBe("");
 });
 
 it("rejects declared package cycles through the actual workspace command", () => {
-  const result = runBoundaryFixture(
-    'import "@sample/helpers";',
-    { "@sample/helpers": "workspace:*" },
-    [helper('import "@sample/shared";', { "@sample/shared": "workspace:*" })],
-  );
+  const result = runCli('import "@sample/helpers";', { "@sample/helpers": "workspace:*" }, [
+    helper('import "@sample/shared";', { "@sample/shared": "workspace:*" }),
+  ]);
   expect(result.status).toBe(1);
   expect(result.stderr).toMatch(
     /package dependency cycle: @sample\/(?<cycle>helpers → @sample\/shared → @sample\/helpers|shared → @sample\/helpers → @sample\/shared)/u,
@@ -103,17 +117,15 @@ it("rejects a declared package cycle before it appears in source imports", () =>
     { "@sample/helpers": "workspace:*" },
     [helper("export const value = 2;", { "@sample/shared": "workspace:*" })],
   );
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("package dependency cycle:");
+  expect(result).toContain("package dependency cycle:");
 });
 
 it("detects a cycle in static package imports even with missing manifest declarations", () => {
   const result = runBoundaryFixture('import "@sample/helpers";', {}, [
     helper('import "@sample/shared";'),
   ]);
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("dependency not declared");
-  expect(result.stderr).toContain("package dependency cycle:");
+  expect(result).toContain("dependency not declared");
+  expect(result).toContain("package dependency cycle:");
 });
 
 const exportedHelper = (source = "export const value = 2;") => ({
@@ -125,14 +137,14 @@ it("accepts an exact declared package export", () => {
   expect(
     runBoundaryFixture('import "@sample/helpers/public";', { "@sample/helpers": "workspace:*" }, [
       exportedHelper(),
-    ]).status,
-  ).toBe(0);
+    ]),
+  ).toBe("");
 });
 
 it.each(["private", "publci", "wildcard/private", "escape"])(
   "rejects undeclared or nonliteral subpath %s",
   (subpath) => {
-    const result = runBoundaryFixture(
+    const result = runCli(
       `import "@sample/helpers/${subpath}";`,
       { "@sample/helpers": "workspace:*" },
       [exportedHelper()],
@@ -143,7 +155,7 @@ it.each(["private", "publci", "wildcard/private", "escape"])(
 );
 
 it("rejects private self-import subpath", () => {
-  const result = runBoundaryFixture("export const value = 1;", {}, [
+  const result = runCli("export const value = 1;", {}, [
     exportedHelper('import "@sample/helpers/private";'),
   ]);
   expect(result.status).toBe(1);
@@ -156,12 +168,11 @@ it("detects cycles with an exported subpath dependency", () => {
     { "@sample/helpers": "workspace:*" },
     [{ ...exportedHelper('import "@sample/shared";'), deps: { "@sample/shared": "workspace:*" } }],
   );
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("package dependency cycle:");
+  expect(result).toContain("package dependency cycle:");
 });
 
 it("rejects the pinned third-party expression in any unrelated file", () => {
-  const result = runBoundaryFixture(
+  const result = runCli(
     'export const load = () => import(new URL("ApplyMigrations.js", import.meta.resolve("@alchemy.run/cloudflare/D1")).href);',
     { "@alchemy.run/cloudflare": "2.0.0-beta.87" },
   );
@@ -184,8 +195,8 @@ it("accepts a declared subpath with literal types, import and require conditions
   expect(
     runBoundaryFixture('import "@sample/helpers/public";', { "@sample/helpers": "workspace:*" }, [
       conditionalHelper(conditionalTarget),
-    ]).status,
-  ).toBe(0);
+    ]),
+  ).toBe("");
 });
 
 it.each([
@@ -214,8 +225,7 @@ it.each([
     { "@sample/helpers": "workspace:*" },
     [conditionalHelper(target)],
   );
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("declared package export");
+  expect(result).toContain("declared package export");
 });
 
 it("does not grant access to undeclared private subpaths via a public conditional export", () => {
@@ -224,16 +234,14 @@ it("does not grant access to undeclared private subpaths via a public conditiona
     { "@sample/helpers": "workspace:*" },
     [conditionalHelper(conditionalTarget)],
   );
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("declared package export");
+  expect(result).toContain("declared package export");
 });
 
 it("does not grant private self-import access through a conditional export", () => {
   const result = runBoundaryFixture("export const value = 1;", {}, [
     conditionalHelper(conditionalTarget, 'import "@sample/helpers/private";'),
   ]);
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("declared package export");
+  expect(result).toContain("declared package export");
 });
 
 it("rejects a cycle involving a conditional subpath", () => {
@@ -247,8 +255,7 @@ it("rejects a cycle involving a conditional subpath", () => {
       },
     ],
   );
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("package dependency cycle:");
+  expect(result).toContain("package dependency cycle:");
 });
 
 it("rejects an app-to-app conditional subpath import", () => {
@@ -267,9 +274,8 @@ it("rejects an app-to-app conditional subpath import", () => {
       source: "export const value = 3;",
     },
   ]);
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("forbidden dependency direction");
-  expect(result.stderr).not.toContain("declared package export");
+  expect(result).toContain("forbidden dependency direction");
+  expect(result).not.toContain("declared package export");
 });
 
 it("rejects conditional alternatives expressed as an array", () => {
@@ -278,8 +284,7 @@ it("rejects conditional alternatives expressed as an array", () => {
     { "@sample/helpers": "workspace:*" },
     [conditionalHelper(["./dist/index.js"])],
   );
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("declared package export");
+  expect(result).toContain("declared package export");
 });
 
 it("accepts a literal default branch without accepting undeclared private targets", () => {
@@ -288,7 +293,7 @@ it("accepts a literal default branch without accepting undeclared private target
     { "@sample/helpers": "workspace:*" },
     [conditionalHelper({ types: "./dist/index.d.ts", default: "./dist/index.js" })],
   );
-  expect(result.status).toBe(0);
+  expect(result).toBe("");
 });
 
 it.each([
@@ -302,8 +307,7 @@ it.each([
     { "@sample/helpers": "workspace:*" },
     [{ ...helper("export const value = 3;"), exports }],
   );
-  expect(result.status).toBe(1);
-  expect(result.stderr).toContain("declared package export");
+  expect(result).toContain("declared package export");
 });
 it("permits an explicit root that supports ESM", () => {
   const result = runBoundaryFixture(
@@ -311,7 +315,7 @@ it("permits an explicit root that supports ESM", () => {
     { "@sample/helpers": "workspace:*" },
     [{ ...helper("export const value = 3;"), exports: { ".": conditionalTarget } }],
   );
-  expect(result.status).toBe(0);
+  expect(result).toBe("");
 });
 
 it.each(["@sample/helpers", "@sample/helpers/public"])(
@@ -331,8 +335,7 @@ it.each(["@sample/helpers", "@sample/helpers/public"])(
         },
       ],
     );
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("declared package export");
+    expect(result).toContain("declared package export");
   },
 );
 
@@ -344,6 +347,6 @@ it.each([{ import: "./dist/index.js" }, { default: "./dist/index.js" }])(
       { "@sample/helpers": "workspace:*" },
       [{ ...helper("export const value = 3;"), exports }],
     );
-    expect(result.status).toBe(0);
+    expect(result).toBe("");
   },
 );

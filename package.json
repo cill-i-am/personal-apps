@@ -9,8 +9,10 @@
     "boundaries": "node scripts/check-boundaries.ts",
     "test": "vitest run --exclude \"apps/parcel-tracker/*.test.mjs\" --exclude \"apps/parcel-tracker/ci/*.test.mjs\" --exclude \"apps/agent-board/test/node/*.test.ts\" --exclude \"apps/agent-board/test/*.test.ts\" --exclude \"apps/sigen-api/**/*.test.ts\" --exclude \"packages/sigen/**/*.test.ts\" --exclude \"apps/personal-memory/*.test.ts\" --exclude \"apps/house-visualiser/test/**/*\" --exclude \"packages/effect-ui-route-tree/**/*.test.mjs\" --exclude \"packages/effect-ui-route-tree/**/*.test.mts\" && pnpm --filter effect-ui-route-tree test",
     "verify": "pnpm verify:workspace && pnpm --filter @personal/parcel-tracker verify:built && pnpm --filter @personal/agent-board verify:built && pnpm --filter @personal/sigen build && pnpm --filter @personal/sigen test && pnpm --filter @personal/sigen-api verify && pnpm --filter @personal/personal-memory verify",
-    "verify:workspace": "pnpm --filter @personal/parcel-tracker build && pnpm --filter @personal/agent-board build && pnpm check && pnpm lint:policy && pnpm lint && pnpm format:check && pnpm boundaries && pnpm test && pnpm --filter @personal/house-visualiser test && pnpm --filter @personal/house-visualiser test:worker && pnpm --filter @meal-planner/tesco test:runtime",
-    "lint:policy": "node --test scripts/router-policy/matrix.mts"
+    "verify:workspace": "pnpm --filter @personal/parcel-tracker build && pnpm --filter @personal/agent-board build && pnpm check && pnpm lint:policy && pnpm lint && pnpm format:check && pnpm boundaries && pnpm --filter personal-apps run --parallel \"/^test:workspace:/\"",
+    "lint:policy": "node --test scripts/router-policy/matrix.mts",
+    "test:workspace:packages": "pnpm test",
+    "test:workspace:workers": "pnpm --filter @personal/house-visualiser test && pnpm --filter @personal/house-visualiser test:worker && pnpm --filter @meal-planner/tesco test:runtime"
   },
   "devDependencies": {
     "@interfere/landmines": "0.1.1",

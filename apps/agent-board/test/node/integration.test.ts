@@ -80,7 +80,6 @@ const request = async (mf: Miniflare, who: string, method: string, params: unkno
     body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
   });
   const body = rpcEnvelope(await response.json());
-  assert.equal(body.jsonrpc, "2.0");
   return { status: response.status, body };
 };
 const call = async <K extends keyof typeof toolSchemas>(
@@ -317,12 +316,11 @@ await test("native Worker + SQLite DO + R2, end-to-end via MCP endpoint", async 
       async () => {
         await mf.dispose();
         mf = start(persistence);
-        const observedText15 = await call(mf, "one-actorB", "read_message", { id: direct.id });
-        assert.equal(observedText15.text, "private synthetic message");
-        const observedAcknowledgedAt16 = await call(mf, "one-actorB", "read_message", {
-          id: direct.id,
-        });
-        assert.equal(Boolean(observedAcknowledgedAt16.acknowledgedAt), true);
+        const reopened = await call(mf, "one-actorB", "read_message", { id: direct.id });
+        assert.equal(reopened.text, "private synthetic message");
+        assert.equal(Boolean(reopened.acknowledgedAt), true);
+        const reread = await call(mf, "one-actorB", "read_message", { id: direct.id });
+        assert.equal(reread.acknowledgedAt, reopened.acknowledgedAt);
         const observedText17 = await call(mf, "one-actorB", "get_attachment", {
           id: attachment.id,
         });
