@@ -16,19 +16,25 @@ export const history = [
   ["0003_passkeys.sql", "e02a08545fc3fc170080a7716c2e97f2d27ddf8d03c491a2df4bf22c93d29ef7"],
 ] as const;
 
-export const checkFiles = async function checkFiles(directory = "migrations") {
+export const verifiedMigrations = async function verifiedMigrations(directory = "migrations") {
   const files = await readdir(directory, { withFileTypes: true });
   requireCheck(
-    files.length === history.length && files.every((f) => f.isFile()),
+    files.length === history.length &&
+      files.every((f) => f.isFile() && history.some(([name]) => name === f.name)),
     "Unreviewed migration entries.",
   );
-  await Promise.all(
+  return await Promise.all(
     history.map(async ([name, expected]) => {
       const sql = await readFile(`${directory}/${name}`);
       requireCheck(
         createHash("sha256").update(sql).digest("hex") === expected,
         "Migration checksum mismatch.",
       );
+      return sql.toString("utf-8");
     }),
   );
+};
+
+export const checkFiles = async function checkFiles(directory = "migrations") {
+  await verifiedMigrations(directory);
 };

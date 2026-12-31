@@ -385,3 +385,31 @@ it("rejects duplicate workspace names before resolving imports", () => {
     runBoundaryFixture("export {};", {}, [{ ...helper("export {};"), name: "@sample/shared" }]),
   ).toContain("duplicate workspace name: @sample/shared");
 });
+
+it.each([
+  'import "posthog-js";',
+  'export * from "posthog-node";',
+  'void import("@posthog/core/subpath");',
+])("blocks direct analytics SDK use: %s", (source) => {
+  expect(runBoundaryFixture(source)).toContain("direct analytics SDK import");
+});
+it("permits unrelated identifiers and documentation", () => {
+  expect(
+    runBoundaryFixture('import "posthog-js-tools"; export const example = "posthog-node";'),
+  ).toBe("");
+});
+
+it("detects an analytics SDK behind a package-manager alias", () => {
+  expect(runBoundaryFixture('import "metrics";', { metrics: "npm:posthog-node@1.2.3" })).toContain(
+    "direct analytics SDK",
+  );
+  expect(runBoundaryFixture('import "metrics";', { metrics: "npm:posthog-node-test@1.2.3" })).toBe(
+    "",
+  );
+});
+it("identifies literal CommonJS analytics loads without matching prose", () => {
+  expect(runBoundaryFixture('const sdk = require("posthog-js");')).toContain(
+    "direct analytics SDK",
+  );
+  expect(runBoundaryFixture("const example = 'require(\"posthog-js\")';")).toBe("");
+});

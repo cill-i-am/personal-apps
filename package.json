@@ -12,7 +12,10 @@
     "verify:workspace": "pnpm --filter @personal/parcel-tracker build && pnpm --filter @personal/agent-board build && pnpm check && pnpm lint:policy && pnpm lint && pnpm format:check && pnpm boundaries && pnpm --filter personal-apps run --parallel \"/^test:workspace:/\"",
     "lint:policy": "node --test scripts/router-policy/matrix.mts",
     "test:workspace:packages": "pnpm test",
-    "test:workspace:workers": "pnpm --filter @personal/house-visualiser test && pnpm --filter @personal/house-visualiser test:worker && pnpm --filter @meal-planner/tesco test:runtime"
+    "test:workspace:workers": "pnpm --filter @personal/house-visualiser test && pnpm --filter @personal/house-visualiser test:worker && pnpm --filter @meal-planner/tesco test:runtime",
+    "verify:house-plan": "pnpm --filter @personal/house-visualiser exec node --import tsx --test scripts/preflight.check.mts",
+    "verify:tesco-plan": "pnpm --filter @meal-planner/tesco exec node --import tsx scripts/verify-native-plan.ts",
+    "test:workspace:plans": "pnpm verify:house-plan && pnpm verify:tesco-plan"
   },
   "devDependencies": {
     "@interfere/landmines": "0.1.1",

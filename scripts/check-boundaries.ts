@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import nodePath from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseSync } from "oxc-parser";
+import { parseSync, Visitor } from "oxc-parser";
 
 const categories = ["apps", "packages", "fixtures"] as const;
 type Category = (typeof categories)[number];
@@ -35,6 +35,7 @@ const isExplicitExportTarget = (target: unknown) => {
   );
 };
 
+const analytics = /^(?:posthog-js|posthog-node|@posthog\/[^/@]+)(?:\/|@|$)/u;
 const readManifest = (path: string) => {
   const value: unknown = JSON.parse(readFileSync(path, "utf-8"));
   if (
@@ -51,9 +52,18 @@ const readManifest = (path: string) => {
     "optionalDependencies",
     "peerDependencies",
   ] as const;
+  const vendorAliases = new Set<string>();
   const deps = names.flatMap((name) => {
     const entry: unknown = Object.getOwnPropertyDescriptor(value, name)?.value;
-    return typeof entry === "object" && entry !== null ? Object.keys(entry) : [];
+    if (typeof entry !== "object" || entry === null) {
+      return [];
+    }
+    for (const [alias, spec] of Object.entries(entry)) {
+      if (typeof spec === "string" && spec.startsWith("npm:") && analytics.test(spec.slice(4))) {
+        vendorAliases.add(alias);
+      }
+    }
+    return Object.keys(entry);
   });
   const exports: unknown = Object.getOwnPropertyDescriptor(value, "exports")?.value;
   const publicSubpaths = new Set<string>();
@@ -71,7 +81,7 @@ const readManifest = (path: string) => {
       }
     }
   }
-  return { name: value.name, dependencies: new Set(deps), publicSubpaths };
+  return { name: value.name, vendorAliases, dependencies: new Set(deps), publicSubpaths };
 };
 
 const directories = (path: string) => {
@@ -99,9 +109,27 @@ const workspaceFiles: (directory: string) => string[] = (path) =>
 
 const imports = (file: string) => {
   const content = readFileSync(file, "utf-8");
-  const { module, errors } = parseSync(file, content);
+  const parsed = parseSync(file, content);
+  const { module, errors } = parsed;
   if (errors.length > 0) {
     throw new Error(`Cannot check imports in ${file}: ${errors[0]?.message}`);
+  }
+  const required: string[] = [];
+  if (content.includes("require")) {
+    const visitor = new Visitor({
+      CallExpression(call) {
+        const [target] = call.arguments;
+        if (
+          call.callee.type === "Identifier" &&
+          call.callee.name === "require" &&
+          target?.type === "Literal" &&
+          typeof target.value === "string"
+        ) {
+          required.push(target.value);
+        }
+      },
+    });
+    visitor.visit(parsed.program);
   }
   const dynamic = module.dynamicImports.map((entry) => {
     const span = entry.moduleRequest;
@@ -121,6 +149,7 @@ const imports = (file: string) => {
       ),
     ),
     ...dynamic,
+    ...required,
   ];
 };
 
@@ -188,6 +217,11 @@ const checkManifests = (units: ReturnType<typeof unitsAt>) => {
     byName.set(unit.name, unit);
   }
   for (const unit of units) {
+    for (const alias of unit.vendorAliases) {
+      findings.push(
+        `${unit.name} → ${alias}: direct analytics SDK alias. Use the reviewed outcomes boundary.`,
+      );
+    }
     for (const dependency of unit.dependencies) {
       const target = byName.get(dependency);
       if (target && !directionAllowed(unit.kind, target.kind)) {
@@ -222,6 +256,11 @@ export const checkWorkspace = (root: string) => {
       }
       for (const name of resolvedImports) {
         const location = `${nodePath.relative(root, file)} → ${name}`;
+        if (analytics.test(name)) {
+          findings.push(
+            `${location}: direct analytics SDK import. Use the reviewed outcomes boundary.`,
+          );
+        }
         if (name.startsWith(".") || name.startsWith("/")) {
           if (!within(unit.path, nodePath.resolve(nodePath.dirname(file), name))) {
             findings.push(`${location}: cross-package relative import`);
