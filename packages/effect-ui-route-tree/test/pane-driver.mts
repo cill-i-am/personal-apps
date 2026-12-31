@@ -4,7 +4,7 @@ import { build } from "esbuild";
 import type { Browser } from "playwright";
 import { withFixture } from "./browser-harness.mts";
 
-export const run = async (browser: Browser, next: string) => {
+const prepareBundle = async () => {
   const bundle = await build({
     entryPoints: ["test/pane-native.mjs"],
     bundle: true,
@@ -20,6 +20,13 @@ export const run = async (browser: Browser, next: string) => {
   const callback = /new ResizeObserver\((?<name>\w+)\)/u.exec(lines.slice(start).join("\n"))?.groups
     ?.name;
   assert.ok(callback !== undefined);
+  return { code, lines, start, callback };
+};
+
+const bundleInfo = await prepareBundle();
+
+export const run = async (browser: Browser, next: string) => {
+  const { code, lines, start, callback } = bundleInfo;
   const server = createServer((req, res) => {
     if (req.url === "/pane.js") {
       res.setHeader("Content-Type", "text/javascript");

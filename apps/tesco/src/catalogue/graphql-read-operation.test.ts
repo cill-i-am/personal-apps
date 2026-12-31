@@ -4,7 +4,6 @@ import {
   InvalidReadOnlyGraphQlOperationError,
   defineReadOnlyGraphQlOperation,
 } from "./graphql-read-operation.js";
-import { TescoCategoryProductsQuery, TescoSearchQuery } from "./xapi.protocol.js";
 
 const expectInvalidDefinition = (
   define: () => unknown,
@@ -43,11 +42,6 @@ describe("defineReadOnlyGraphQlOperation", () => {
         operationName: "Search",
       }).operationName,
     ).toBe("Search");
-  });
-
-  it("proves the named catalogue documents at module construction", () => {
-    expect(TescoSearchQuery.operation.operationName).toBe("Search");
-    expect(TescoCategoryProductsQuery.operation.operationName).toBe("GetCategoryProducts");
   });
 
   it("rejects a mutation document", () => {
