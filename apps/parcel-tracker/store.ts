@@ -171,10 +171,10 @@ export class Store {
   }
   async reconcile(get: Get, rules: Rules, now = Math.floor(Date.now() / 1000)) {
     const { book, version } = await this.load();
-    const { start, end } = begin(book.state, now);
-    if (end <= start || end > now) {
-      throw new StorageFailure(undefined);
+    if (!rules.size) {
+      throw new Error("Sender verification required");
     }
+    begin(book.state, now);
     const frozen = await this.save(book, version);
     const before = new Map(book.rows.map((p) => [p.id, view(p).status]));
     const result = await sync(book.rows, book.state, get, rules, now);

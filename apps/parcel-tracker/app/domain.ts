@@ -82,7 +82,7 @@ const money = (n: number) => {
   }
   return n;
 };
-const activeEvents = (p: Parcel) => {
+export const activeEvents = (p: Parcel) => {
   const removed = new Set(p.events.map((e) => e.corrects));
   return p.events.filter((e) => !removed.has(e.id));
 };

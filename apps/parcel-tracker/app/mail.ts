@@ -1,6 +1,7 @@
 import type { Data } from "effect";
 import { Predicate } from "effect";
-import { add, record, update } from "./domain.ts";
+import { StorageFailure } from "./persisted.ts";
+import { activeEvents, add, record, update } from "./domain.ts";
 import type { Parcel } from "./domain.ts";
 
 export type Brand = "IKEA" | "Harry Corry" | "Amazon" | "Scatter Box" | "DPD" | "An Post";
@@ -62,6 +63,12 @@ const checkpoint = ({ through, end }: State) =>
 
 export const begin = (s: State, now: number) => {
   const next = transitionWindow.Begin(checkpoint(s), now);
+  if (
+    next.end > now ||
+    (next.through !== undefined && (next.end < next.through || next.end > next.through + 3 * H))
+  ) {
+    throw new StorageFailure(undefined);
+  }
   s.end = next.end;
   return { start: (next.through ?? next.end - 3 * H) - 6 * H, end: next.end };
 };
@@ -137,6 +144,7 @@ const authenticated = (address: string, result: string) => {
   return true;
 };
 const signals = [
+  ["eta", /^(?:eta|(?:estimated|expected) delivery(?: date)?)(?::[ \t]*\d{4}-\d\d-\d\d)?$/iu],
   ["ordered", /\border (?:confirmed|confirmation|received)\b/iu],
   ["shipped", /\b(?:has been (?:shipped|dispatched)|dispatch confirmation|on its way)\b/iu],
   ["out_for_delivery", /\bout for delivery\b/iu],
@@ -151,7 +159,7 @@ const carriers: Partial<Record<Brand, "dpd_ie" | "an_post">> = {
 };
 const checkCarrier = (body: string, brand: Brand, state: State) => {
   const labels = [
-    ...body.matchAll(/^(?:carrier|courier|delivered by):[ \t]*(?<name>[^\r\n]+)/gimu),
+    ...body.matchAll(/^[ \t]*(?:carrier|courier|delivered by)[ \t]*:[ \t]*(?<name>[^\r\n]*)/gimu),
   ];
   if (labels.length) {
     const name = (labels[0]?.groups?.name ?? "").trim().replaceAll(/[ \t]+/gu, " ");
@@ -163,20 +171,27 @@ const checkCarrier = (body: string, brand: Brand, state: State) => {
     ) {
       return "untrusted_carrier";
     }
-    if (!/^(?:dpd(?: ireland)?|an post|amazon(?: logistics)?)$/iu.test(name)) {
-      const key = `carrier:${name.toLowerCase()}`;
-      state.candidates ??= {};
-      const queue = state.candidates;
-      if (!queue[key]) {
-        queue[key] = { name, source: brand };
-        return "unknown_carrier";
-      }
-      return null;
+    if (/^dpd(?: ireland)?$/iu.test(name)) {
+      return { label: "dpd_ie" };
     }
+    if (/^an post$/iu.test(name)) {
+      return { label: "an_post" };
+    }
+    if (/^amazon(?: logistics)?$/iu.test(name)) {
+      return { label: "amazon" };
+    }
+    const key = `carrier:${name.toLowerCase()}`;
+    state.candidates ??= {};
+    const queue = state.candidates;
+    if (!queue[key]) {
+      queue[key] = { name, source: brand };
+      return "unknown_carrier";
+    }
+    return null;
   }
-  return true;
+  return { label: undefined };
 };
-const identify = (body: string, brand: Brand) => {
+const identify = (body: string, brand: Brand, label: string | undefined) => {
   const orders = new Set(
     [
       ...body.matchAll(
@@ -204,19 +219,22 @@ const identify = (body: string, brand: Brand) => {
   ) {
     return "missing_identity";
   }
-  return { orderId, trackingId, carrier, brand };
+  if (carrier && label !== undefined && label !== carrier) {
+    return "identity_conflict";
+  }
+  return { orderId, trackingId, carrier, brand, declaredCarrier: carrier ?? label };
 };
 type Identity = Exclude<ReturnType<typeof identify>, string>;
 const conflicts = (
   p: Parcel,
-  { brand, orderId, trackingId, carrier }: Identity,
+  { brand, orderId, trackingId, carrier, declaredCarrier }: Identity,
   outbound: boolean,
 ) =>
   !!(p.closedAt ?? "") ||
   (!carrier && p.merchant.toLowerCase() !== brand.toLowerCase()) ||
   (orderId !== undefined && (p.orderId ?? "") && orderId !== p.orderId) ||
   (trackingId !== undefined && (p.trackingId ?? "") && trackingId !== p.trackingId) ||
-  (carrier !== undefined && p.carrier !== "generic" && p.carrier !== carrier) ||
+  (declaredCarrier !== undefined && p.carrier !== "generic" && p.carrier !== declaredCarrier) ||
   (outbound && p.direction !== "outbound_return") ||
   (!outbound && p.direction === "outbound_return" && !carrier);
 const checkRefund = (body: string, p: Parcel, event: Parameters<typeof record>[1]) => {
@@ -242,12 +260,21 @@ const checkRefund = (body: string, p: Parcel, event: Parameters<typeof record>[1
 const applyEvent = (
   all: Parcel[],
   p: Parcel,
-  { trackingId, carrier }: Identity,
+  { trackingId, declaredCarrier: carrier }: Identity,
   event: Parameters<typeof record>[1],
 ) => {
   const { status, at } = event;
-  const prior = p.events.filter(
-    (e) => ["email_manual", "gmail"].includes(e.source) && e.status === status,
+  const active = activeEvents(p);
+  if (
+    status === "delivered" &&
+    active.some((e) => ["ordered", "shipped", "out_for_delivery"].includes(e.status) && e.at > at)
+  ) {
+    return "stale_status";
+  }
+  const prior = active.filter(
+    (e) =>
+      (status === "delivered" || ["email_manual", "gmail"].includes(e.source)) &&
+      e.status === status,
   );
   if (prior.length) {
     if (trackingId !== undefined && !(p.trackingId ?? "")) {
@@ -256,7 +283,7 @@ const applyEvent = (
     if (prior.some((e) => e.amount !== event.amount)) {
       return "check_amount";
     }
-    if (carrier && p.carrier === "generic") {
+    if (carrier !== undefined && p.carrier === "generic") {
       update(all, p, { carrier });
     }
     return null;
@@ -264,11 +291,14 @@ const applyEvent = (
   const rank = ["ordered", "shipped", "out_for_delivery", "delivered"];
   if (
     rank.includes(status) &&
-    p.events.some((e) => e.at <= at && rank.indexOf(e.status) > rank.indexOf(status))
+    active.some((e) => e.at <= at && rank.indexOf(e.status) > rank.indexOf(status))
   ) {
     return "stale_status";
   }
-  if ((trackingId !== undefined && !(p.trackingId ?? "")) || (carrier && p.carrier === "generic")) {
+  if (
+    (trackingId !== undefined && !(p.trackingId ?? "")) ||
+    (carrier !== undefined && p.carrier === "generic")
+  ) {
     update(all, p, {
       ...(trackingId === undefined ? {} : { trackingId }),
       ...(carrier === undefined ? {} : { carrier }),
@@ -277,6 +307,49 @@ const applyEvent = (
   record(p, event, "gmail");
   return null;
 };
+const estimate = (body: string) => {
+  const labels = [
+    ...body.matchAll(
+      /^[ \t]*(?:eta|(?:estimated|expected)[ \t]+delivery(?:[ \t]+date)?)[ \t]*:[ \t]*(?<value>[^\r\n]*)/gimu,
+    ),
+  ];
+  const value = labels[0]?.groups?.value?.trim();
+  if (value === undefined) {
+    return value;
+  }
+  if (
+    labels.length !== 1 ||
+    !/^\d{4}-\d\d-\d\d$/u.test(value) ||
+    !Number.isFinite(Date.parse(value)) ||
+    new Date(value).toISOString().slice(0, 10) !== value
+  ) {
+    return null;
+  }
+  return value;
+};
+const applyEstimate = (
+  all: Parcel[],
+  p: Parcel,
+  at: string,
+  expectedDate: string | undefined,
+  carrier: string | undefined,
+) => {
+  if (expectedDate !== undefined) {
+    if (
+      p.direction !== "inbound" ||
+      (p.expectedDate !== null && p.expectedDate !== expectedDate) ||
+      activeEvents(p).some((e) => e.status === "delivered" || e.at > at)
+    ) {
+      return "eta_conflict";
+    }
+    if (p.expectedDate === null || (carrier !== undefined && p.carrier === "generic")) {
+      update(all, p, { expectedDate, ...(carrier === undefined ? {} : { carrier }) });
+    }
+  }
+  return null;
+};
+const initialCarrier = ({ declaredCarrier, brand }: Identity) =>
+  declaredCarrier ?? (brand === "Amazon" ? "amazon" : "generic");
 const matchEvent = (
   all: Parcel[],
   identity: Identity,
@@ -288,6 +361,12 @@ const matchEvent = (
   const outbound = ["return_pending", "returned", "refund_landed"].includes(status);
   if (carrier && outbound) {
     return "carrier_return_uncertain";
+  }
+  const expectedDate = ["eta", "ordered", "shipped", "out_for_delivery"].includes(status)
+    ? estimate(body)
+    : undefined;
+  if (expectedDate === null || (status === "eta" && expectedDate === undefined)) {
+    return "uncertain_eta";
   }
   const related = all.filter(
     (p) =>
@@ -317,7 +396,8 @@ const matchEvent = (
       {
         dataset: "personal",
         merchant: brand,
-        carrier: brand === "Amazon" ? "amazon" : "generic",
+        ...(expectedDate === undefined ? {} : { expectedDate }),
+        carrier: initialCarrier(identity),
         ...(orderId === undefined ? {} : { orderId }),
         ...(trackingId === undefined ? {} : { trackingId }),
         event,
@@ -329,8 +409,28 @@ const matchEvent = (
   if (conflicts(p, identity, outbound)) {
     return "identity_conflict";
   }
+  const reason = applyEstimate(all, p, at, expectedDate, identity.declaredCarrier);
+  if (reason !== null || status === "eta") {
+    return reason;
+  }
   return checkRefund(body, p, event) ?? applyEvent(all, p, identity, event);
 };
+const deliveryProof =
+  /^(?:delivery confirmation|(?:(?:your |the )?(?:order|parcel|package|shipment|item) )?has been delivered)[.!]?$/iu;
+const deliveryBody = (body: string) =>
+  body.split(/[\r\n]/u).every((raw) => {
+    const line = raw.trim();
+    return (
+      line === "" ||
+      deliveryProof.test(line) ||
+      /^(?:order|tracking|parcel|consignment)(?:[ \t]+(?:id|number|no\.?))?[ \t]*[:#][ \t]*[a-z\d-]{4,48}$/iu.test(
+        line,
+      ) ||
+      /^(?:carrier|courier|delivered by)[ \t]*:[ \t]*(?:an post|dpd(?: ireland)?|amazon(?: logistics)?)$/iu.test(
+        line,
+      )
+    );
+  });
 const ingest = (all: Parcel[], m: Message, rules: Rules, at: string, state: State) => {
   const brand = sender(m.payload, rules);
   if (!brand) {
@@ -347,7 +447,8 @@ const ingest = (all: Parcel[], m: Message, rules: Rules, at: string, state: Stat
     !hits[0] ||
     /\b(?:not|failed|cancelled|canceled|unsuccessful|if|attempt|pending|will|never)\b|\?|^(?:re|fw|fwd):/iu.test(
       title,
-    )
+    ) ||
+    (hits[0][0] === "delivered" && !deliveryProof.test(title.trim()))
   ) {
     return "uncertain_status";
   }
@@ -358,10 +459,13 @@ const ingest = (all: Parcel[], m: Message, rules: Rules, at: string, state: Stat
   }
   const body = `${title}\n${inline}`;
   const decision = checkCarrier(body, brand, state);
-  if (decision !== true) {
+  if (decision === null || typeof decision === "string") {
     return decision;
   }
-  const identity = identify(body, brand);
+  if (status === "delivered" && !deliveryBody(inline)) {
+    return "uncertain_status";
+  }
+  const identity = identify(body, brand, decision.label);
   return typeof identity === "string" ? identity : matchEvent(all, identity, status, at, body);
 };
 const base = "https://mail.example.invalid/gmail/v1/users/me/messages";
@@ -460,6 +564,7 @@ const collect = async (ids: Set<string>, state: State, get: Get, start: number, 
       !Predicate.isObject(raw) ||
       raw.id !== id ||
       typeof raw.internalDate !== "string" ||
+      !/^\d+$/u.test(raw.internalDate) ||
       !isPart(raw.payload)
     ) {
       throw new Error("Incomplete message");
@@ -495,9 +600,6 @@ export const sync = async (rows: Parcel[], state: State, get: Get, rules: Rules,
     throw new Error("Sender verification required");
   }
   const { start, end } = begin(state, now);
-  if (end <= start || end > now) {
-    throw new Error("Invalid window");
-  }
   const query = `after:${start - 1} before:${end} {${[...rules.keys()]
     .map((s) => `from:${s}`)
     .join(" ")}}`;
