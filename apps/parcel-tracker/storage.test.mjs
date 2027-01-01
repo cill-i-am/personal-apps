@@ -210,3 +210,29 @@ await Promise.all(
     },
   ),
 );
+
+await test("scheduled decisions follow committed rows and survive a rejected capture", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: Date.parse(at) });
+  const { scheduledDemo } = await import("./sandbox.ts");
+  const env = database(t);
+  const events = [];
+  const sink = async (entry) => {
+    events.push(entry);
+    await Promise.reject(new Error("offline"));
+  };
+  await scheduledDemo(env, sink);
+  const store = new Store(env, sandbox);
+  const first = await store.load();
+  await scheduledDemo(env, sink);
+  const replay = await store.load();
+  assert.deepEqual(replay.book.rows, first.book.rows);
+  assert.deepEqual(replay.book.outbox, first.book.outbox);
+  assert.deepEqual(
+    z
+      .array(z.object({ decision: z.string() }))
+      .parse(events)
+      .map((e) => e.decision),
+    ["applied_with_review", "noop"],
+  );
+  assert.equal(JSON.stringify(events).includes("DEMO"), false);
+});

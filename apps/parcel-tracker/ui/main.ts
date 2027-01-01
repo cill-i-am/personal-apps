@@ -45,7 +45,7 @@ class Load extends Command.Service<Load>()("parcels/Load", {
 }) {
   static readonly layer = this.toLayer(
     Effect.succeed(({ name, key }) =>
-      Effect.tryPromise(async () => await request(name, key).then(decode)).pipe(
+      Effect.tryPromise(async () => await request(name, key, decode)).pipe(
         Effect.match({
           onSuccess: (data) => Msg.Loaded({ data, key }),
           onFailure: () => Msg.Failed({ key }),
@@ -251,35 +251,34 @@ if (!root) {
 }
 const reload = "Could not load parcels. Reload to retry.";
 let deliver: ((data: typeof Board.Type) => void) | undefined;
-start((value) => {
-  let data: typeof Board.Type;
-  try {
-    data = decode(value);
-  } catch {
-    if (!deliver) {
-      root.textContent = direct ? reload : "Parcel data unavailable. Use list_parcels in chat.";
+start(
+  decode,
+  (data) => {
+    if (deliver) {
+      deliver(data);
+      return;
     }
-    return;
-  }
-  if (deliver) {
-    deliver(data);
-    return;
-  }
-  root.textContent = "";
-  let latest = data;
-  deliver = (next) => {
-    latest = next;
-  };
-  Effect.gen(function* mountTracker() {
-    const mounted = yield* BrowserHost.mountEffect(tracker, { data }, root);
+    root.textContent = "";
+    let latest = data;
     deliver = (next) => {
-      mounted.send(Msg.Pushed({ data: next }));
+      latest = next;
     };
-    if (latest !== data) {
-      deliver(latest);
+    Effect.gen(function* mountTracker() {
+      const mounted = yield* BrowserHost.mountEffect(tracker, { data }, root);
+      deliver = (next) => {
+        mounted.send(Msg.Pushed({ data: next }));
+      };
+      if (latest !== data) {
+        deliver(latest);
+      }
+      yield* Effect.never;
+    }).pipe(Effect.scoped, Effect.runFork);
+  },
+  () => {
+    if (!deliver) {
+      root.textContent = "Parcel data unavailable. Use list_parcels in chat.";
     }
-    yield* Effect.never;
-  }).pipe(Effect.scoped, Effect.runFork);
-}).catch(() => {
+  },
+).catch(() => {
   root.textContent = direct ? reload : "Open this view in an MCP Apps client or use list_parcels.";
 });

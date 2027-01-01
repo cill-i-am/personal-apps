@@ -1,3 +1,6 @@
+import { emit } from "@personal-apps/outcomes/http";
+import type { Capture } from "@personal-apps/outcomes/http";
+import type { ReadOutcome } from "@personal-apps/outcomes/read";
 import { ConnectionStatus, FailureReason, StationId, Timestamp, failure } from "@personal/sigen";
 import type {
   ActiveProfileLimitScope,
@@ -7,7 +10,7 @@ import type {
   TokenBundle,
 } from "@personal/sigen";
 import type { SigenClient } from "@personal/sigen/client";
-import { Clock, Effect, Redacted, Schema, Semaphore, absurd } from "effect";
+import { Clock, Effect, Exit, Redacted, Schema, Semaphore, absurd } from "effect";
 
 import {
   planAlarm,
@@ -69,6 +72,56 @@ const connectionState = (phase: SessionRecord["session"]["phase"]) => {
   return phase === "disconnected" ? "disconnected" : "reauthentication_required";
 };
 
+const beginRead = (capture: Capture | undefined) => {
+  if (!capture) {
+    return null;
+  }
+  try {
+    return { capture, operation: crypto.randomUUID() };
+  } catch {
+    return null;
+  }
+};
+
+const observeRead = <A>(
+  task: Effect.Effect<A, SigenFailure>,
+  attempt: ReadOutcome["attempt"],
+  read: ReturnType<typeof beginRead>,
+) => {
+  if (!read) {
+    return task;
+  }
+  let start: number;
+  try {
+    start = performance.now();
+  } catch {
+    return task;
+  }
+  return task.pipe(
+    Effect.onExit((exit) =>
+      Effect.sync(() => {
+        try {
+          const durationMs = Math.round(performance.now() - start);
+          if (!Number.isSafeInteger(durationMs) || durationMs < 0) {
+            return false;
+          }
+          return emit(read.capture, {
+            version: 1,
+            app: "sigen",
+            hop: "client_read",
+            operation: read.operation,
+            attempt,
+            durationMs,
+            outcome: Exit.isSuccess(exit) ? "succeeded" : "failed",
+          });
+        } catch {
+          return false;
+        }
+      }),
+    ),
+  );
+};
+
 /** One instance per account DO. The semaphore covers enrollment, renewal, reads, and disconnect. */
 export const makeSession = <R>(
   storage: SessionStorage<R>,
@@ -76,6 +129,7 @@ export const makeSession = <R>(
   client: SigenClient,
   enabledOperations: readonly ControlOperation[] = [],
   enabledActiveProfileLimits: readonly ActiveProfileLimitScope[] = [],
+  captureRead?: Capture,
 ) =>
   Effect.gen(function* constructSession() {
     const lock = yield* Semaphore.make(1);
@@ -202,8 +256,11 @@ export const makeSession = <R>(
       lock.withPermits(1)(
         Effect.gen(function* readWithCredentials() {
           const credentials = yield* tokensFor(stationId);
-          const first = yield* operation(
-            Redacted.make(Redacted.value(credentials.tokens).accessToken),
+          const observation = beginRead(captureRead);
+          const first = yield* observeRead(
+            operation(Redacted.make(Redacted.value(credentials.tokens).accessToken)),
+            1,
+            observation,
           ).pipe(Effect.result);
           if (first._tag === "Success") {
             return first.success;
@@ -217,7 +274,11 @@ export const makeSession = <R>(
             return yield* failure("AuthenticationRequired");
           }
           const renewed = yield* refresh(yield* storage.read, "read");
-          return yield* operation(Redacted.make(Redacted.value(renewed).accessToken)).pipe(
+          return yield* observeRead(
+            operation(Redacted.make(Redacted.value(renewed).accessToken)),
+            2,
+            observation,
+          ).pipe(
             Effect.tapError((reason) =>
               readRecovery(reason.reason, true) === "invalidate"
                 ? storage.read.pipe(Effect.flatMap(clear))

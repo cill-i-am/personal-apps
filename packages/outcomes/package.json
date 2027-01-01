@@ -1,0 +1,15 @@
+{
+  "name": "@personal-apps/outcomes",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./http": "./src/http.ts",
+    "./effect": "./src/effect.ts",
+    "./capture": "./src/capture.ts",
+    "./read": "./src/read.ts"
+  },
+  "dependencies": {
+    "effect": "4.2.1"
+  }
+}

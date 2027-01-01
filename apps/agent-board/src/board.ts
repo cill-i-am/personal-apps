@@ -1,3 +1,6 @@
+import type { CallbackResult } from "@personal-apps/outcomes/http";
+import { capture } from "@personal-apps/outcomes/capture";
+import { reportCallback } from "./callback-outcome.ts";
 import type {
   DurableObjectNamespace,
   R2Bucket,
@@ -597,15 +600,14 @@ export class Board extends DurableObject<BoardEnv> {
   }
   private applyDelivery(id: string, state: Delivery) {
     if (state._tag === "Pending") {
-      this.sql.exec(
+      return this.sql.exec(
         "UPDATE deliveries SET attempt=?,next_at=? WHERE id=? AND status='pending'",
         state.attempt,
         state.nextAt,
         id,
       );
-      return;
     }
-    this.sql.exec(
+    return this.sql.exec(
       "UPDATE deliveries SET attempt=?,status=? WHERE id=? AND status='pending'",
       state.attempt,
       state._tag.toLowerCase(),
@@ -637,7 +639,9 @@ export class Board extends DurableObject<BoardEnv> {
         return;
       }
     }
+    const started = capture ? Date.now() : 0;
     let ok = false;
+    let dependency: CallbackResult = "signing_failed";
     try {
       const request = await signedRequest(
         delivery.callback,
@@ -652,19 +656,34 @@ export class Board extends DurableObject<BoardEnv> {
           cursor: null,
         },
       );
+      dependency = "transport_failed";
       ({ ok } = await this.postCallback(request));
-    } catch (error) {
-      console.error("callback transport failed", error instanceof Error ? error.name : "unknown");
+      dependency = ok ? "accepted" : "rejected";
+    } catch {
+      console.error("callback transport failed", dependency);
     }
-    this.applyDelivery(
-      delivery.id,
-      transition(
-        pending,
-        ok
-          ? { _tag: "Accepted" }
-          : { _tag: "Retry", now: Date.now(), sink: Boolean(this.env.SINK) },
-      ),
+    const next = transition(
+      pending,
+      ok ? { _tag: "Accepted" } : { _tag: "Retry", now: Date.now(), sink: Boolean(this.env.SINK) },
     );
+    const applied = this.applyDelivery(delivery.id, next);
+    if (capture && next._tag !== "Expired") {
+      try {
+        this.ctx.waitUntil(
+          reportCallback(
+            capture,
+            applied.rowsWritten,
+            delivery.id,
+            next.attempt,
+            next._tag,
+            started,
+            dependency,
+          ),
+        );
+      } catch {
+        // WARNING: A closed execution context must not retry an already committed callback.
+      }
+    }
   }
   override async alarm() {
     this.sql.exec(

@@ -1,3 +1,5 @@
+import { capture } from "@personal-apps/outcomes/capture";
+import { rpcFailure } from "@personal-apps/outcomes/http";
 import { failure } from "@personal/sigen";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
@@ -51,10 +53,13 @@ export const handleMcp = (request: Request) =>
             structuredContent: value,
           })),
 
-          Effect.orElseSucceed((rejection) => ({
-            content: [{ text: rejection.reason, type: "text" as const }],
-            isError: true,
-          })),
+          Effect.orElseSucceed((rejection) => {
+            rpcFailure(request, capture);
+            return {
+              content: [{ text: rejection.reason, type: "text" as const }],
+              isError: true,
+            };
+          }),
           Effect.scoped,
         ),
         {

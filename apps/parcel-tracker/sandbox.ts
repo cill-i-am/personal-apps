@@ -1,3 +1,5 @@
+import { observeCron } from "@personal-apps/outcomes/http";
+import type { Capture, Decision } from "@personal-apps/outcomes/http";
 import { Store } from "./store.ts";
 import type { Env } from "./store.ts";
 import type { Rules } from "./app/mail.ts";
@@ -74,7 +76,7 @@ export const mailbox = (epoch: number) => async (raw: string) => {
     },
   };
 };
-export const runDemo = async (env: Env, now = Math.floor(Date.now() / 1000)) => {
+const execute = async (env: Env, now: number, observe: boolean) => {
   const store = new Store(env, sandbox);
   const { book } = await store.load();
   const first = book.rows[0]?.events[0];
@@ -82,7 +84,28 @@ export const runDemo = async (env: Env, now = Math.floor(Date.now() / 1000)) => 
     throw new Error("Missing fixture event");
   }
   const epoch = first ? Math.floor(Date.parse(first.at) / 1000) + 60 : (book.state.end ?? now);
-  return await store.reconcile(mailbox(epoch), rules, now);
+  return await store.reconcileObserved(mailbox(epoch), rules, now, observe);
+};
+export const runDemo = async (env: Env, now = Math.floor(Date.now() / 1000)) => {
+  const { result } = await execute(env, now, false);
+  return result;
+};
+const classify: (value: Awaited<ReturnType<typeof execute>>) => Decision = ({
+  changed,
+  result,
+}) => {
+  if (changed) {
+    return result.flagged > 0 ? "applied_with_review" : "applied";
+  }
+  return result.flagged > 0 ? "review" : "noop";
+};
+export const scheduledDemo = async (env: Env, capture?: Capture) => {
+  await observeCron(
+    "parcel",
+    async () => await execute(env, Math.floor(Date.now() / 1000), capture !== undefined),
+    capture,
+    classify,
+  );
 };
 export const checked = async (name: string) => {
   if (name !== "Example Express") {

@@ -1,3 +1,5 @@
+import { localCapture } from "@personal-apps/outcomes/capture";
+import { instrument } from "@personal-apps/outcomes/http";
 import { and, DrizzleQueryError, eq } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import type { NonEmptyReadonlyArray } from "effect/Array";
@@ -156,8 +158,8 @@ const handle = (req: Request, binding: D1Database) =>
     }
     return yield* Effect.fail(405);
   });
-export default {
-  async fetch(req: Request, env: { DB: D1Database }) {
+const worker = {
+  fetch: async (req: Request, env: { DB: D1Database }) => {
     if (
       !["localhost", "127.0.0.1"].includes(new URL(req.url).hostname) ||
       req.headers.has("origin")
@@ -171,3 +173,5 @@ export default {
     );
   },
 } satisfies ExportedHandler<{ DB: D1Database }>;
+
+export default { fetch: instrument("memory", worker.fetch, localCapture) };

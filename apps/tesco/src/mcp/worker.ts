@@ -1,3 +1,5 @@
+import { capture } from "@personal-apps/outcomes/capture";
+import { instrumentEffect } from "@personal-apps/outcomes/effect";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { RuntimeContext } from "alchemy";
 import { Config, Effect } from "effect";
@@ -30,48 +32,54 @@ export default class TescoMcp extends Cloudflare.Worker<TescoMcp>()(
     return {
       fetch: Effect.gen(function* fetch() {
         const request = yield* HttpServerRequest.HttpServerRequest;
-        if (!(request.source instanceof Request)) {
-          return yield* Effect.die("Expected Web Request");
-        }
-        const runtimeContext = yield* RuntimeContext;
-        const object = objects.getByName("executor-owner");
-        const bound = <A, E>(program: Effect.Effect<A, E, RuntimeContext>) =>
-          program.pipe(Effect.provideService(RuntimeContext, runtimeContext));
-        const handler = makeTescoMcpHttpHandler({
-          capabilities: {
-            basket: bound(object.basket()),
-            categoryProducts: (input) => bound(object.categoryProducts(input)),
-            checkoutHandoff: (input) => bound(object.checkoutHandoff(input)),
-            connectionHealth: bound(object.connectionHealth()),
-            deliverySlots: (input) => bound(object.deliverySlots(input)),
-            favourites: (input) => bound(object.favourites(input)),
-            orderDetails: (input) => bound(object.orderDetails(input)),
-            prepareCheckout: bound(object.prepareCheckout()),
-            previousOrders: (input) => bound(object.previousOrders(input)),
-            productDetails: (input) => bound(object.productDetails(input)),
-            releaseSlot: (input) => bound(object.releaseSlot(input)),
-            reserveSlot: (input) => bound(object.reserveSlot(input)),
-            search: (input) => bound(object.search(input)),
-            setBasketItems: (input) => bound(object.setBasketItems(input)),
-            suggestions: (input) => bound(object.suggestions(input)),
-          },
-          disconnect: bound(object.disconnect()),
-          enroll: (credentials) =>
-            encryption
-              .encrypt(credentials)
-              .pipe(Effect.flatMap((value) => bound(object.enroll(value)))),
-          executorTokenHash,
-          operatorTokenHash,
-          rateLimit: bound(
-            rateLimiter.limit({ key: "executor-owner" }).pipe(
-              Effect.map((result) => result.success),
-              Effect.orElseSucceed(() => false),
-            ),
-          ),
-          sessionReport: bound(object.sessionReport()),
-        });
-        const response = yield* handler(request.source);
-        return bridgeHttpResponse(response);
+        return yield* instrumentEffect(
+          "tesco",
+          request.source instanceof Request ? request.source : undefined,
+          Effect.gen(function* serveRequest() {
+            if (!(request.source instanceof Request)) {
+              return yield* Effect.die("Expected Web Request");
+            }
+            const runtimeContext = yield* RuntimeContext;
+            const object = objects.getByName("executor-owner");
+            const bound = <A, E>(program: Effect.Effect<A, E, RuntimeContext>) =>
+              program.pipe(Effect.provideService(RuntimeContext, runtimeContext));
+            const handler = makeTescoMcpHttpHandler({
+              capabilities: {
+                basket: bound(object.basket()),
+                categoryProducts: (input) => bound(object.categoryProducts(input)),
+                checkoutHandoff: (input) => bound(object.checkoutHandoff(input)),
+                connectionHealth: bound(object.connectionHealth()),
+                deliverySlots: (input) => bound(object.deliverySlots(input)),
+                favourites: (input) => bound(object.favourites(input)),
+                orderDetails: (input) => bound(object.orderDetails(input)),
+                prepareCheckout: bound(object.prepareCheckout()),
+                previousOrders: (input) => bound(object.previousOrders(input)),
+                productDetails: (input) => bound(object.productDetails(input)),
+                releaseSlot: (input) => bound(object.releaseSlot(input)),
+                reserveSlot: (input) => bound(object.reserveSlot(input)),
+                search: (input) => bound(object.search(input)),
+                setBasketItems: (input) => bound(object.setBasketItems(input)),
+                suggestions: (input) => bound(object.suggestions(input)),
+              },
+              disconnect: bound(object.disconnect()),
+              enroll: (credentials) =>
+                encryption
+                  .encrypt(credentials)
+                  .pipe(Effect.flatMap((value) => bound(object.enroll(value)))),
+              executorTokenHash,
+              operatorTokenHash,
+              rateLimit: bound(
+                rateLimiter.limit({ key: "executor-owner" }).pipe(
+                  Effect.map((result) => result.success),
+                  Effect.orElseSucceed(() => false),
+                ),
+              ),
+              sessionReport: bound(object.sessionReport()),
+            });
+            return bridgeHttpResponse(yield* handler(request.source));
+          }),
+          capture,
+        );
       }),
     };
   }).pipe(

@@ -1,3 +1,4 @@
+import type { ReadOutcome } from "@personal-apps/outcomes/read";
 import { gen, property } from "@anomaly/tear/pbt";
 import { propTest } from "@anomaly/tear/pbt/vitest";
 import {
@@ -149,7 +150,52 @@ const fixture = () => {
   };
 };
 
+const readFields = {
+  version: 1,
+  app: "sigen",
+  hop: "client_read",
+};
+
+const checkRead = ({ operation, durationMs, ...fields }: ReadOutcome) => {
+  expect(operation).toMatch(
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+  );
+  expect(Number.isSafeInteger(durationMs)).toBe(true);
+  expect(durationMs).toBeGreaterThanOrEqual(0);
+  return fields;
+};
+
 describe("durable Sigen session", () => {
+  it("isolates rejected diagnostics and reports only attempted client reads", async () => {
+    const f = fixture();
+    const entries: ReadOutcome[] = [];
+    const session = await run(
+      makeSession(f.storage, key, f.client, [], [], async (entry) => {
+        if (entry.hop === "client_read") {
+          entries.push(entry);
+        }
+        await Promise.reject(new Error("synthetic capture failure"));
+      }),
+    );
+    await run(session.enroll(enrollment));
+    expect(await run(session.station(otherStation).pipe(Effect.result))).toMatchObject({
+      failure: { reason: "PermissionDenied" },
+    });
+    expect(entries).toEqual([]);
+    expect(await run(session.stations(stationId).pipe(Effect.flip))).toMatchObject({
+      reason: "UnsupportedCapability",
+    });
+    const read = session.station(stationId);
+    expect(await run(read)).toBe(sample);
+    expect(await run(read)).toBe(sample);
+    expect(entries.map(checkRead)).toStrictEqual([
+      { ...readFields, attempt: 1, outcome: "failed" },
+      { ...readFields, attempt: 1, outcome: "succeeded" },
+      { ...readFields, attempt: 1, outcome: "succeeded" },
+    ]);
+    expect(new Set(entries.map((entry) => entry.operation)).size).toBe(3);
+  });
+
   it("encrypts tokens, never persists the password, and survives reconstruction", async () => {
     const f = fixture();
     const initial = await f.make();
@@ -566,10 +612,23 @@ describe("durable Sigen session", () => {
       station: () =>
         rejected ? Effect.fail(failure("AuthenticationRequired")) : Effect.succeed(sample),
     };
-    const session = await run(makeSession(f.storage, key, client));
+    const entries: ReadOutcome[] = [];
+    const session = await run(
+      makeSession(f.storage, key, client, [], [], (entry) => {
+        if (entry.hop === "client_read") {
+          entries.push(entry);
+        }
+        throw new Error("synthetic capture failure");
+      }),
+    );
     await run(session.enroll(enrollment));
     rejected = true;
     expect(await run(session.station(stationId))).toEqual(sample);
+    expect(entries.map(checkRead)).toStrictEqual([
+      { ...readFields, attempt: 1, outcome: "failed" },
+      { ...readFields, attempt: 2, outcome: "succeeded" },
+    ]);
+    expect(entries[1]?.operation).toBe(entries[0]?.operation);
     expect(await run(session.health)).toMatchObject({
       accessTokenExpiresAt: nextExpiry,
       state: "connected",

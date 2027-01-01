@@ -1,3 +1,5 @@
+import { capture } from "@personal-apps/outcomes/capture";
+import { instrument } from "@personal-apps/outcomes/http";
 import type { ExportedHandler } from "@cloudflare/workers-types";
 import { decode, Rpc, toolCatalog } from "./board.ts";
 import { actorRegistry } from "./actors.ts";
@@ -125,8 +127,8 @@ const dispatchRpc = async (
   }
   return rpcResult(id, result.value, modern);
 };
-export default {
-  async fetch(request: Request, env: Env) {
+const worker = {
+  fetch: async (request: Request, env: Env) => {
     const url = new URL(request.url);
     const auth = await handleAuthRequest(request, env);
     if (auth) {
@@ -188,3 +190,5 @@ export default {
     });
   },
 } satisfies ExportedHandler<Env>;
+
+export default { fetch: instrument("board", worker.fetch, capture) };

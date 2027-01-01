@@ -1,3 +1,5 @@
+import { capture } from "@personal-apps/outcomes/capture";
+import { instrumentEffect } from "@personal-apps/outcomes/effect";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { RuntimeContext } from "alchemy";
 import { Config, ConfigProvider, Effect, Redacted } from "effect";
@@ -50,92 +52,99 @@ export default class SigenApi extends Cloudflare.Worker<SigenApi>()(
     return {
       fetch: Effect.gen(function* handleSigenRequest() {
         const request = yield* HttpServerRequest.HttpServerRequest;
-        if (!(request.source instanceof Request)) {
-          return yield* Effect.die("Expected a native Request");
-        }
-        const context = yield* RuntimeContext;
-        const bind = <A, E>(program: Effect.Effect<A, E, RuntimeContext>) =>
-          program.pipe(Effect.provideService(RuntimeContext, context));
-        const account = accounts.getByName("private-owner");
-        const handler = makeHttpHandler({
-          capabilities: {
-            acChargerCurrent: (input) => bind(account.acChargerCurrent(input)),
-            acChargerSettings: (input) => bind(account.acChargerSettings(input)),
-            aioDevices: (id) => bind(account.aioDevices(id)),
-            aioPowerStatus: (input) => bind(account.aioPowerStatus(input)),
-            alarms: (input) => bind(account.alarms(input)),
-            approvalGrants: (id) => bind(account.approvalGrants(id)),
-            approveCommand: (input) => bind(account.approveCommand(input)),
-            automationSettings: (id) => bind(account.automationSettings(id)),
-            backupEvents: (input) => bind(account.backupEvents(input)),
-            backupHistory: (input) => bind(account.backupHistory(input)),
-            batteryDischargePriority: (id) => bind(account.batteryDischargePriority(id)),
-            batterySettings: (id) => bind(account.batterySettings(id)),
-            chargerSchedules: (input) => bind(account.chargerSchedules(input)),
-            chargerStatus: (input) => bind(account.chargerStatus(input)),
-            chargers: (input) => bind(account.chargers(input)),
-            dcChargerSettings: (input) => bind(account.dcChargerSettings(input)),
-            deviceInfo: (input) => bind(account.deviceInfo(input)),
-            deviceValues: (input) => bind(account.deviceValues(input)),
-            energyCapabilities: (id) => bind(account.energyCapabilities(id)),
-            energyFlow: (id) => bind(account.energyFlow(id)),
-            energyHistory: (input) => bind(account.energyHistory(input)),
-            energyProfile: (input) => bind(account.energyProfile(input)),
-            energySavingSettings: (id) => bind(account.energySavingSettings(id)),
-            executeCommand: (input) => bind(account.executeCommand(input)),
-            forecast: (input) => bind(account.forecast(input)),
-            gateway: (input) => bind(account.gateway(input)),
-            getCommand: (input) => bind(account.getCommand(input)),
-            gridDevices: (input) => bind(account.gridDevices(input)),
-            gridSettings: (id) => bind(account.gridSettings(id)),
-            health: bind(account.health()),
-            loadCapabilities: (id) => bind(account.loadCapabilities(id)),
-            manualOverride: (id) => bind(account.manualOverride(id)),
-            operatingMode: (id) => bind(account.operatingMode(id)),
-            operatingModes: (id) => bind(account.operatingModes(id)),
-            peakShavingSchedule: (id) => bind(account.peakShavingSchedule(id)),
-            predictionPlan: (id) => bind(account.predictionPlan(id)),
-            preheatingSettings: (id) => bind(account.preheatingSettings(id)),
-            prepareCommand: (input) => bind(account.prepareCommand(input)),
-            profileTemplates: (id) => bind(account.profileTemplates(id)),
-            revokeApproval: (input) => bind(account.revokeApproval(input)),
-            smartLoad: (input) => bind(account.smartLoad(input)),
-            smartLoadConsumption: (input) => bind(account.smartLoadConsumption(input)),
-            smartLoadControlSettings: (input) => bind(account.smartLoadControlSettings(input)),
-            smartLoads: (id) => bind(account.smartLoads(id)),
-            solarPriority: (id) => bind(account.solarPriority(id)),
-            solarSettings: (id) => bind(account.solarSettings(id)),
-            station: (id) => bind(account.station(id)),
-            stationCapabilities: (id) => bind(account.stationCapabilities(id)),
-            stationConsumption: (input) => bind(account.stationConsumption(input)),
-            stationIncome: (input) => bind(account.stationIncome(input)),
-            stationStatus: (input) => bind(account.stationStatus(input)),
-            stations: (id) => bind(account.stations(id)),
-            systemCards: (id) => bind(account.systemCards(id)),
-            tariffs: (id) => bind(account.tariffs(id)),
-            thirdPartyDevices: (id) => bind(account.thirdPartyDevices(id)),
-            timeOfUseSettings: (id) => bind(account.timeOfUseSettings(id)),
-            topology: (input) => bind(account.topology(input)),
-          },
-          disconnect: bind(account.disconnect()),
-          enroll: (input) =>
-            vault
-              .encrypt(
-                Redacted.make({
-                  kind: "enrollment",
-                  value: Redacted.value(input),
-                }),
-              )
-              .pipe(Effect.flatMap((secret) => bind(account.enroll(secret)))),
-          operatorHash,
-          ownerHash,
-          rateLimit: bind(limiter.limit({ key: "private-owner" })).pipe(
-            Effect.map((result) => result.success),
-            Effect.orElseSucceed(() => false),
-          ),
-          report: bind(account.report()),
-        });
-        return HttpServerResponse.fromWeb(yield* handler(request.source));
+        return yield* instrumentEffect(
+          "sigen",
+          request.source instanceof Request ? request.source : undefined,
+          Effect.gen(function* serveRequest() {
+            if (!(request.source instanceof Request)) {
+              return yield* Effect.die("Expected a native Request");
+            }
+            const context = yield* RuntimeContext;
+            const bind = <A, E>(program: Effect.Effect<A, E, RuntimeContext>) =>
+              program.pipe(Effect.provideService(RuntimeContext, context));
+            const account = accounts.getByName("private-owner");
+            const handler = makeHttpHandler({
+              capabilities: {
+                acChargerCurrent: (input) => bind(account.acChargerCurrent(input)),
+                acChargerSettings: (input) => bind(account.acChargerSettings(input)),
+                aioDevices: (id) => bind(account.aioDevices(id)),
+                aioPowerStatus: (input) => bind(account.aioPowerStatus(input)),
+                alarms: (input) => bind(account.alarms(input)),
+                approvalGrants: (id) => bind(account.approvalGrants(id)),
+                approveCommand: (input) => bind(account.approveCommand(input)),
+                automationSettings: (id) => bind(account.automationSettings(id)),
+                backupEvents: (input) => bind(account.backupEvents(input)),
+                backupHistory: (input) => bind(account.backupHistory(input)),
+                batteryDischargePriority: (id) => bind(account.batteryDischargePriority(id)),
+                batterySettings: (id) => bind(account.batterySettings(id)),
+                chargerSchedules: (input) => bind(account.chargerSchedules(input)),
+                chargerStatus: (input) => bind(account.chargerStatus(input)),
+                chargers: (input) => bind(account.chargers(input)),
+                dcChargerSettings: (input) => bind(account.dcChargerSettings(input)),
+                deviceInfo: (input) => bind(account.deviceInfo(input)),
+                deviceValues: (input) => bind(account.deviceValues(input)),
+                energyCapabilities: (id) => bind(account.energyCapabilities(id)),
+                energyFlow: (id) => bind(account.energyFlow(id)),
+                energyHistory: (input) => bind(account.energyHistory(input)),
+                energyProfile: (input) => bind(account.energyProfile(input)),
+                energySavingSettings: (id) => bind(account.energySavingSettings(id)),
+                executeCommand: (input) => bind(account.executeCommand(input)),
+                forecast: (input) => bind(account.forecast(input)),
+                gateway: (input) => bind(account.gateway(input)),
+                getCommand: (input) => bind(account.getCommand(input)),
+                gridDevices: (input) => bind(account.gridDevices(input)),
+                gridSettings: (id) => bind(account.gridSettings(id)),
+                health: bind(account.health()),
+                loadCapabilities: (id) => bind(account.loadCapabilities(id)),
+                manualOverride: (id) => bind(account.manualOverride(id)),
+                operatingMode: (id) => bind(account.operatingMode(id)),
+                operatingModes: (id) => bind(account.operatingModes(id)),
+                peakShavingSchedule: (id) => bind(account.peakShavingSchedule(id)),
+                predictionPlan: (id) => bind(account.predictionPlan(id)),
+                preheatingSettings: (id) => bind(account.preheatingSettings(id)),
+                prepareCommand: (input) => bind(account.prepareCommand(input)),
+                profileTemplates: (id) => bind(account.profileTemplates(id)),
+                revokeApproval: (input) => bind(account.revokeApproval(input)),
+                smartLoad: (input) => bind(account.smartLoad(input)),
+                smartLoadConsumption: (input) => bind(account.smartLoadConsumption(input)),
+                smartLoadControlSettings: (input) => bind(account.smartLoadControlSettings(input)),
+                smartLoads: (id) => bind(account.smartLoads(id)),
+                solarPriority: (id) => bind(account.solarPriority(id)),
+                solarSettings: (id) => bind(account.solarSettings(id)),
+                station: (id) => bind(account.station(id)),
+                stationCapabilities: (id) => bind(account.stationCapabilities(id)),
+                stationConsumption: (input) => bind(account.stationConsumption(input)),
+                stationIncome: (input) => bind(account.stationIncome(input)),
+                stationStatus: (input) => bind(account.stationStatus(input)),
+                stations: (id) => bind(account.stations(id)),
+                systemCards: (id) => bind(account.systemCards(id)),
+                tariffs: (id) => bind(account.tariffs(id)),
+                thirdPartyDevices: (id) => bind(account.thirdPartyDevices(id)),
+                timeOfUseSettings: (id) => bind(account.timeOfUseSettings(id)),
+                topology: (input) => bind(account.topology(input)),
+              },
+              disconnect: bind(account.disconnect()),
+              enroll: (input) =>
+                vault
+                  .encrypt(
+                    Redacted.make({
+                      kind: "enrollment",
+                      value: Redacted.value(input),
+                    }),
+                  )
+                  .pipe(Effect.flatMap((secret) => bind(account.enroll(secret)))),
+              operatorHash,
+              ownerHash,
+              rateLimit: bind(limiter.limit({ key: "private-owner" })).pipe(
+                Effect.map((result) => result.success),
+                Effect.orElseSucceed(() => false),
+              ),
+              report: bind(account.report()),
+            });
+            return HttpServerResponse.fromWeb(yield* handler(request.source));
+          }),
+          capture,
+        );
       }),
     };
   }).pipe(

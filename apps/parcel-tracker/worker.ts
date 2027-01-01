@@ -1,5 +1,7 @@
+import { capture } from "@personal-apps/outcomes/capture";
+import { rpcFailure, instrument } from "@personal-apps/outcomes/http";
 import { web } from "./web.ts";
-import { runDemo } from "./sandbox.ts";
+import { scheduledDemo } from "./sandbox.ts";
 import { z } from "zod";
 import { McpServer, createMcpHandler } from "@modelcontextprotocol/server";
 import {
@@ -14,11 +16,22 @@ import type { Env } from "./store.ts";
 import { html } from "./dist/resource.ts";
 
 const uri = "ui://parcels/tracker.html";
-const fail = (text: string) => ({
-  isError: true,
-  content: [{ type: "text" as const, text }],
-});
-const serve = async (request: Request, env: Env, tenant: string, write: boolean) => {
+const fail = (owner: Request | undefined, text: string) => {
+  if (owner) {
+    rpcFailure(owner, capture);
+  }
+  return {
+    isError: true,
+    content: [{ type: "text" as const, text }],
+  };
+};
+const serve = async (
+  owner: Request | undefined,
+  request: Request,
+  env: Env,
+  tenant: string,
+  write: boolean,
+) => {
   const store = new Store(env, tenant);
   return await createMcpHandler(
     () => {
@@ -79,7 +92,7 @@ const serve = async (request: Request, env: Env, tenant: string, write: boolean)
                 structuredContent: { parcel },
                 content: [{ type: "text", text: JSON.stringify(parcel) }],
               }
-            : fail("Unknown parcel");
+            : fail(owner, "Unknown parcel");
         },
       );
       if (write) {
@@ -91,7 +104,7 @@ const serve = async (request: Request, env: Env, tenant: string, write: boolean)
           },
           async ({ key }) => {
             if (!(await store.dismiss(key))) {
-              return fail("Unknown exception");
+              return fail(owner, "Unknown exception");
             }
             return await board();
           },
@@ -102,13 +115,13 @@ const serve = async (request: Request, env: Env, tenant: string, write: boolean)
     { legacy: "stateless" },
   ).fetch(request);
 };
-export default {
-  async scheduled(event: { cron: string }, env: Env) {
+const worker = {
+  scheduled: async (event: { cron: string }, env: Env) => {
     if (event.cron === "0 */3 * * *") {
-      await runDemo(env);
+      await scheduledDemo(env, capture);
     }
   },
-  async fetch(request: Request, env: Env) {
+  fetch: async (request: Request, env: Env) => {
     const u = new URL(request.url);
     if (
       u.origin !== env.ORIGIN ||
@@ -157,6 +170,7 @@ export default {
             clean.headers.delete("Authorization");
             clean.headers.delete("Cookie");
             const response = await serve(
+              capture ? request : undefined,
               clean,
               env,
               tenant,
@@ -174,3 +188,5 @@ export default {
     )(request);
   },
 };
+
+export default { scheduled: worker.scheduled, fetch: instrument("parcel", worker.fetch, capture) };

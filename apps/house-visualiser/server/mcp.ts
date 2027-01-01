@@ -18,7 +18,11 @@ import { kitchenApp, resourceUri } from "./mcp-app";
 import type { RevisionStorage } from "./tenancy";
 import { readRevision, designRevisions } from "./tenancy";
 
+import { capture } from "@personal-apps/outcomes/capture";
+import { rpcFailure } from "@personal-apps/outcomes/http";
+
 interface Access {
+  readonly failed?: () => void;
   readonly env: Pick<AuthBindings, "DB" | "APP_ORIGIN">;
   readonly storage: Pick<RevisionStorage, "get">;
   readonly grant: DesignGrant;
@@ -81,13 +85,20 @@ const authorized = function authorized<A>(read: (access: Access) => Promise<A>) 
     const access = yield* CurrentDesign;
     const value = yield* Effect.tryPromise({
       try: async () => await read(access),
-      catch: () => unavailable,
+      catch: () => {
+        access.failed?.();
+        return unavailable;
+      },
     });
     const permitted = yield* Effect.tryPromise({
       try: async () => await active(access.env, access.grant),
-      catch: () => unavailable,
+      catch: () => {
+        access.failed?.();
+        return unavailable;
+      },
     });
     if (!permitted) {
+      access.failed?.();
       return yield* Effect.fail(unavailable);
     }
     return value;
@@ -165,8 +176,21 @@ export const serveMcp = async function serveMcp(request: Request, access: Access
       headers.set(key, value);
     }
   }
-  return await server.handler(
+  if (!capture) {
+    return await server.handler(
+      new Request(request, { headers }),
+      Context.make(CurrentDesign, access),
+    );
+  }
+  let failed = false;
+  const response = await server.handler(
     new Request(request, { headers }),
-    Context.make(CurrentDesign, access),
+    Context.make(CurrentDesign, {
+      ...access,
+      failed: () => {
+        failed = true;
+      },
+    }),
   );
+  return failed ? rpcFailure(response, capture) : response;
 };

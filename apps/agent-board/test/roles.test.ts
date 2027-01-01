@@ -1,3 +1,4 @@
+import { operation } from "@personal-apps/outcomes";
 import { Miniflare, convertV4MiniflareOptions } from "miniflare";
 import { afterAll, beforeAll, expect, it } from "vitest";
 import { Schema } from "effect";
@@ -116,4 +117,34 @@ it("actual local Worker uses remapped opaque registry for catalog, isolation and
     "two",
   );
   expect(crossWorkspace.status).toBe(404);
+});
+it("emits a redacted MCP denial without exposing the actor to either sink", async () => {
+  const logs: string[] = [];
+
+  const observe = operation({
+    app: "board",
+    diagnostic: (entry) => {
+      logs.push(JSON.stringify(entry));
+      throw new Error("sink unavailable");
+    },
+  });
+  const check = async (actor: string, method: string) =>
+    await observe(
+      "mcp",
+      async () => await rpc(actor, method),
+      (r) => {
+        if (r.status === 401 || r.status === 403) {
+          return "denied";
+        }
+        return r.status >= 200 && r.status < 300 && r.error === undefined ? "served" : "failed";
+      },
+    );
+  const response = await check("PRIVATE-MARKER", "tools/list");
+  expect(response.status).toBe(401);
+  expect(logs).toHaveLength(1);
+  expect(logs[0]).toContain('"outcome":"denied"');
+  expect(logs[0]).not.toContain("PRIVATE-MARKER");
+  const bad = await check("opaque-17", "bad-method");
+  expect(bad.error).toBeDefined();
+  expect(logs[1]).toContain('"outcome":"failed"');
 });

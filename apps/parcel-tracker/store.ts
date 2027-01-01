@@ -170,6 +170,10 @@ export class Store {
     return true;
   }
   async reconcile(get: Get, rules: Rules, now = Math.floor(Date.now() / 1000)) {
+    const { result } = await this.reconcileObserved(get, rules, now, false);
+    return result;
+  }
+  async reconcileObserved(get: Get, rules: Rules, now: number, observe: boolean) {
     const { book, version } = await this.load();
     if (!rules.size) {
       throw new Error("Sender verification required");
@@ -177,6 +181,7 @@ export class Store {
     begin(book.state, now);
     const frozen = await this.save(book, version);
     const before = new Map(book.rows.map((p) => [p.id, view(p).status]));
+    const prior = observe ? JSON.stringify(book.rows) : undefined;
     const result = await sync(book.rows, book.state, get, rules, now);
     for (const p of book.rows) {
       const { status } = view(p);
@@ -197,8 +202,9 @@ export class Store {
         });
       }
     }
+    const changed = prior !== undefined && prior !== JSON.stringify(book.rows);
     await this.save(book, frozen);
-    return result;
+    return { result, changed };
   }
 }
 export const present = (book: Book) => {

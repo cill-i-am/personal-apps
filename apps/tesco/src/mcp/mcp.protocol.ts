@@ -1,3 +1,5 @@
+import { capture } from "@personal-apps/outcomes/capture";
+import { rpcFailure } from "@personal-apps/outcomes/http";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
@@ -99,13 +101,15 @@ export const handleTescoMcp = (request: Request) =>
         outputSchema: { ...jsonSchema(tool.output), type: "object" as const },
       })),
     }));
-    mcp.server.setRequestHandler(
-      CallToolRequestSchema,
-      async (message, extra) =>
-        await Effect.runPromiseWith(context)(callTool(message).pipe(Effect.scoped), {
-          signal: AbortSignal.any([owner.signal, request.signal, extra.signal]),
-        }),
-    );
+    mcp.server.setRequestHandler(CallToolRequestSchema, async (message, extra) => {
+      const result = await Effect.runPromiseWith(context)(callTool(message).pipe(Effect.scoped), {
+        signal: AbortSignal.any([owner.signal, request.signal, extra.signal]),
+      });
+      if (result.isError === true) {
+        rpcFailure(request, capture);
+      }
+      return result;
+    });
     yield* Effect.acquireRelease(
       Effect.tryPromise({
         catch: () => new TescoMcpTransportFailure(),

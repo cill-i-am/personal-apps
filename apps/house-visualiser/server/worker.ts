@@ -1,3 +1,5 @@
+import { capture } from "@personal-apps/outcomes/capture";
+import { instrument } from "@personal-apps/outcomes/http";
 import type { Fetcher, R2Bucket } from "@cloudflare/workers-types";
 import { drizzle } from "drizzle-orm/d1";
 
@@ -150,8 +152,8 @@ const route: (request: Request, env: WorkerBindings) => Promise<Response> = asyn
   return await handleWorkspace(body, env.DB, identity, storage);
 };
 
-export default {
-  async fetch(request: Request, env: WorkerBindings) {
+const worker = {
+  fetch: async (request: Request, env: WorkerBindings) => {
     const response = await route(request, env).catch((error: unknown) => {
       if (error instanceof StorageProblem) {
         return error.code === "InvalidDocument" ? fail(400, error.code) : fail(404, "NotFound");
@@ -163,3 +165,5 @@ export default {
     return response;
   },
 } satisfies { fetch: (request: Request, env: WorkerBindings) => Promise<Response> };
+
+export default { fetch: instrument("house", worker.fetch, capture) };

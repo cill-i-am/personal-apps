@@ -9,6 +9,7 @@
     "start": "node local.ts"
   },
   "dependencies": {
+    "@personal-apps/outcomes": "workspace:*",
     "drizzle-orm": "0.45.4",
     "effect": "4.2.1"
   },

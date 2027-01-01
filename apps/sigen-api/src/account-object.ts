@@ -1,3 +1,4 @@
+import { capture } from "@personal-apps/outcomes/capture";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import {
   EnabledActiveProfileLimits,
@@ -137,6 +138,7 @@ const runtime = Effect.gen(function* constructAccountObject() {
       client,
       enabledOperations,
       enabledActiveProfileLimits,
+      capture,
     );
     const commands = makeCommands<RuntimeContext>(
       {
