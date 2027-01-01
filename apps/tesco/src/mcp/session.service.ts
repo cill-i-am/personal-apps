@@ -1,3 +1,5 @@
+import { observeSessionAlarm } from "@personal-apps/outcomes/effect";
+import type { Capture } from "@personal-apps/outcomes/http";
 import { Buffer } from "node:buffer";
 
 import { Clock, Effect, Redacted, Schema, Stream } from "effect";
@@ -115,6 +117,7 @@ export const makeSessionEncryption = (secret: Redacted.Redacted) => {
 export const makeTescoSessionService = <R>(
   storage: TescoSessionStorage<R>,
   encryptionSecret: Redacted.Redacted,
+  capture?: Capture,
 ) =>
   Effect.gen(function* constructSessionService() {
     const client = yield* HttpClient.HttpClient;
@@ -462,7 +465,7 @@ export const makeTescoSessionService = <R>(
           return;
         }
         yield* refresh(record.session);
-      }),
+      }).pipe(observeSessionAlarm("tesco", capture)),
       renewalHistory: storage.read.pipe(Effect.map((record) => record.renewals ?? [])),
     };
   });

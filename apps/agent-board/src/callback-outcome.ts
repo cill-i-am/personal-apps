@@ -1,4 +1,4 @@
-import type { CallbackResult, Capture } from "@personal-apps/outcomes/http";
+import type { CallbackResult, Capture, ExpiryReason } from "@personal-apps/outcomes/http";
 
 export const reportCallback = async (
   sink: Capture,
@@ -32,5 +32,30 @@ export const reportCallback = async (
     return true;
   } catch {
     return false;
+  }
+};
+
+export const reportExpiry = async (
+  sink: Capture,
+  reason: ExpiryReason,
+  affected: number,
+  started: number,
+) => {
+  if (affected <= 0) {
+    return;
+  }
+  try {
+    await sink({
+      version: 1,
+      app: "board",
+      operation: crypto.randomUUID(),
+      hop: "expiry",
+      reason,
+      outcome: "Expired",
+      affected,
+      durationMs: Math.max(0, Date.now() - started),
+    });
+  } catch {
+    // WARNING: Expiry is already committed and must not be retried on sink failure.
   }
 };

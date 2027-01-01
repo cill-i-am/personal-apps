@@ -1,3 +1,4 @@
+import { observeSessionAlarm } from "@personal-apps/outcomes/effect";
 import { emit } from "@personal-apps/outcomes/http";
 import type { Capture } from "@personal-apps/outcomes/http";
 import type { ReadOutcome } from "@personal-apps/outcomes/read";
@@ -129,7 +130,7 @@ export const makeSession = <R>(
   client: SigenClient,
   enabledOperations: readonly ControlOperation[] = [],
   enabledActiveProfileLimits: readonly ActiveProfileLimitScope[] = [],
-  captureRead?: Capture,
+  capture?: Capture,
 ) =>
   Effect.gen(function* constructSession() {
     const lock = yield* Semaphore.make(1);
@@ -256,7 +257,7 @@ export const makeSession = <R>(
       lock.withPermits(1)(
         Effect.gen(function* readWithCredentials() {
           const credentials = yield* tokensFor(stationId);
-          const observation = beginRead(captureRead);
+          const observation = beginRead(capture);
           const first = yield* observeRead(
             operation(Redacted.make(Redacted.value(credentials.tokens).accessToken)),
             1,
@@ -401,6 +402,7 @@ export const makeSession = <R>(
             }
           }
         }).pipe(
+          observeSessionAlarm("sigen", capture),
           Effect.catchTag("SigenFailure", (failureValue) =>
             failureValue.reason === "AuthenticationRequired"
               ? Effect.void

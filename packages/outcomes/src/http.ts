@@ -13,6 +13,8 @@ type Result =
 export type Decision = "applied" | "applied_with_review" | "review" | "noop";
 interface Entry {
   decision?: Decision;
+  windowId?: string;
+  resumed?: boolean;
   version: 1;
   app: App;
   operation: string;
@@ -34,7 +36,29 @@ interface DeliveryEntry {
   outcome: "Pending" | "Failed" | "Delivered";
   durationMs: number;
 }
-export type Capture = (entry: Entry | DeliveryEntry | ReadOutcome) => undefined | Promise<void>;
+export type ExpiryReason = "revoked" | "unsubscribed" | "elapsed";
+interface ExpiryEntry {
+  version: 1;
+  app: "board";
+  operation: string;
+  hop: "expiry";
+  reason: ExpiryReason;
+  outcome: "Expired";
+  affected: number;
+  durationMs: number;
+}
+interface SessionAlarm {
+  version: 1;
+  app: "sigen" | "tesco";
+  hop: "session_alarm";
+  operation: string;
+  attempt: 1;
+  durationMs: number;
+  outcome: "returned" | "failed";
+}
+export type Capture = (
+  entry: Entry | DeliveryEntry | ReadOutcome | SessionAlarm | ExpiryEntry,
+) => undefined | Promise<void>;
 const failures = new WeakSet<object>();
 export const rpcFailure = <T extends object>(target: T, sink: Capture | undefined) => {
   if (sink) {
@@ -42,7 +66,7 @@ export const rpcFailure = <T extends object>(target: T, sink: Capture | undefine
   }
   return target;
 };
-export const emit = (capture: Capture, entry: Entry | DeliveryEntry | ReadOutcome) => {
+export const emit = (capture: Capture, entry: Parameters<Capture>[0]) => {
   try {
     const pending = capture(entry);
     if (pending) {

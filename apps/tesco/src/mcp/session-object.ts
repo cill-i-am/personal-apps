@@ -1,3 +1,4 @@
+import { capture } from "@personal-apps/outcomes/capture";
 import * as Cloudflare from "@alchemy.run/cloudflare";
 import { RuntimeContext } from "alchemy";
 import {
@@ -87,7 +88,7 @@ const TescoSessionRuntime = Effect.gen(function* constructSessionObject() {
           )
           .pipe(Effect.mapError(storageFailure)),
     };
-    const sessions = yield* makeTescoSessionService(storage, encryptionSecret).pipe(
+    const sessions = yield* makeTescoSessionService(storage, encryptionSecret, capture).pipe(
       Effect.provideService(HttpClient.HttpClient, client),
     );
     const encryption = makeSessionEncryption(encryptionSecret);

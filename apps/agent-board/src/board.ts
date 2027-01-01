@@ -1,6 +1,6 @@
-import type { CallbackResult } from "@personal-apps/outcomes/http";
+import type { CallbackResult, ExpiryReason } from "@personal-apps/outcomes/http";
 import { capture } from "@personal-apps/outcomes/capture";
-import { reportCallback } from "./callback-outcome.ts";
+import { reportCallback, reportExpiry } from "./callback-outcome.ts";
 import type {
   DurableObjectNamespace,
   R2Bucket,
@@ -575,15 +575,19 @@ export class Board extends DurableObject<BoardEnv> {
     if (decideSubscription(owned?.id, { _tag: "Unsubscribe", id }) !== "Remove") {
       return reject(404, "subscription not found");
     }
-    this.ctx.storage.transactionSync(() => {
-      this.sql.exec(
+    const started = capture ? Date.now() : 0;
+    const expired = this.ctx.storage.transactionSync(() => {
+      const changed = this.sql.exec(
         "UPDATE deliveries SET status=? WHERE subscription=? AND status=?",
         "expired",
         id,
         "pending",
       );
+      const count = this.expiredRows(changed);
       this.sql.exec("DELETE FROM subscriptions WHERE id=?", id);
+      return count;
     });
+    this.expiry("unsubscribed", expired, started);
     await this.arm();
     return {};
   }
@@ -614,7 +618,30 @@ export class Board extends DurableObject<BoardEnv> {
       id,
     );
   }
+  private expiredRows(changed: { readonly rowsWritten: number }) {
+    if (!capture) {
+      return 0;
+    }
+    try {
+      // WARNING: Durable Object rowsWritten includes index updates. Read changes before the next statement.
+      return changed.rowsWritten > 0
+        ? this.sql.exec<{ count: number }>("SELECT changes() AS count").one().count
+        : 0;
+    } catch {
+      return 0;
+    }
+  }
+  private expiry(reason: ExpiryReason, count: number, started: number) {
+    if (capture) {
+      try {
+        this.ctx.waitUntil(reportExpiry(capture, reason, count, started));
+      } catch {
+        // WARNING: A closed context must not affect a committed transition.
+      }
+    }
+  }
   private async deliver(delivery: DeliveryRow) {
+    const checkStarted = capture ? Date.now() : 0;
     const pending: Delivery = {
       _tag: "Pending",
       attempt: delivery.attempt,
@@ -623,7 +650,13 @@ export class Board extends DurableObject<BoardEnv> {
     if (!this.env.SINK) {
       const { actor } = delivery;
       if (!actorRegistry(this.env.BOARD_ACTORS).includes(actor)) {
-        this.applyDelivery(delivery.id, transition(pending, { _tag: "Expire" }));
+        this.expiry(
+          "revoked",
+          this.expiredRows(
+            this.applyDelivery(delivery.id, transition(pending, { _tag: "Expire" })),
+          ),
+          checkStarted,
+        );
         return;
       }
       const grant =
@@ -635,7 +668,13 @@ export class Board extends DurableObject<BoardEnv> {
               .bind(delivery.client_id, actor)
               .first();
       if (!grant || this.callbackFor(actor) !== delivery.callback) {
-        this.applyDelivery(delivery.id, transition(pending, { _tag: "Expire" }));
+        this.expiry(
+          "revoked",
+          this.expiredRows(
+            this.applyDelivery(delivery.id, transition(pending, { _tag: "Expire" })),
+          ),
+          checkStarted,
+        );
         return;
       }
     }
@@ -686,10 +725,12 @@ export class Board extends DurableObject<BoardEnv> {
     }
   }
   override async alarm() {
-    this.sql.exec(
+    const started = capture ? Date.now() : 0;
+    const expired = this.sql.exec(
       `UPDATE deliveries SET status='expired' WHERE status='pending' AND subscription IN (SELECT id FROM subscriptions WHERE expires_at<=?)`,
       Date.now(),
     );
+    this.expiry("elapsed", this.expiredRows(expired), started);
     const due = this.sql
       .exec<DeliveryRow>(
         `SELECT d.*,s.secret,s.callback,s.actor,s.client_id,COALESCE(e.event_id,d.id) AS event_id FROM deliveries d JOIN subscriptions s ON d.subscription=s.id LEFT JOIN event_log e ON e.actor=s.actor AND e.message=d.message WHERE d.status='pending' AND d.next_at<=? AND s.expires_at>? ORDER BY d.next_at LIMIT 32`,

@@ -1,3 +1,4 @@
+import type { Capture } from "@personal-apps/outcomes/http";
 import { operation, installPending } from "@personal-apps/outcomes";
 import type { Diagnostic } from "@personal-apps/outcomes";
 import { DatabaseSync } from "node:sqlite";
@@ -65,4 +66,15 @@ export const captureSync = (
     }
   };
   return { attempt, logs };
+};
+
+export const failingCronSink = () => {
+  const seen: Extract<Parameters<Capture>[0], { app: string; status: number }>[] = [];
+  const sink: Capture = async (entry) => {
+    if (entry.hop === "cron") {
+      seen.push(entry);
+    }
+    await Promise.reject(new Error("offline"));
+  };
+  return { seen, sink };
 };

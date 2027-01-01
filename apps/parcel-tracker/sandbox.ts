@@ -1,7 +1,7 @@
-import { observeCron } from "@personal-apps/outcomes/http";
+import { emit, observeCron } from "@personal-apps/outcomes/http";
 import type { Capture, Decision } from "@personal-apps/outcomes/http";
 import { Store } from "./store.ts";
-import type { Env } from "./store.ts";
+import type { Env, WindowObservation } from "./store.ts";
 import type { Rules } from "./app/mail.ts";
 import { buildCandidate } from "./candidate.ts";
 
@@ -76,7 +76,7 @@ export const mailbox = (epoch: number) => async (raw: string) => {
     },
   };
 };
-const execute = async (env: Env, now: number, observe: boolean) => {
+const execute = async (env: Env, now: number, observe: WindowObservation | undefined) => {
   const store = new Store(env, sandbox);
   const { book } = await store.load();
   const first = book.rows[0]?.events[0];
@@ -87,7 +87,7 @@ const execute = async (env: Env, now: number, observe: boolean) => {
   return await store.reconcileObserved(mailbox(epoch), rules, now, observe);
 };
 export const runDemo = async (env: Env, now = Math.floor(Date.now() / 1000)) => {
-  const { result } = await execute(env, now, false);
+  const { result } = await execute(env, now, undefined);
   return result;
 };
 const classify: (value: Awaited<ReturnType<typeof execute>>) => Decision = ({
@@ -100,12 +100,38 @@ const classify: (value: Awaited<ReturnType<typeof execute>>) => Decision = ({
   return result.flagged > 0 ? "review" : "noop";
 };
 export const scheduledDemo = async (env: Env, capture?: Capture) => {
-  await observeCron(
-    "parcel",
-    async () => await execute(env, Math.floor(Date.now() / 1000), capture !== undefined),
-    capture,
-    classify,
-  );
+  if (!capture) {
+    await runDemo(env);
+    return;
+  }
+  const observation: WindowObservation = {};
+  let pending: Promise<boolean> | undefined;
+  const enrich = async (entry: Parameters<Capture>[0]) => {
+    const { checkpoint } = observation;
+    if (!checkpoint || entry.hop !== "cron") {
+      return emit(capture, entry);
+    }
+    const { start, end, resumed } = checkpoint;
+    const input = new TextEncoder().encode(`${sandbox}:${start}:${end}`);
+    const bytes = await crypto.subtle.digest("SHA-256", input);
+    const windowId = Array.from(new Uint8Array(bytes), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    return emit(capture, { ...entry, windowId, resumed });
+  };
+  const report: Capture = (entry) => {
+    pending = enrich(entry).catch(() => false);
+  };
+  try {
+    await observeCron(
+      "parcel",
+      async () => await execute(env, Math.floor(Date.now() / 1000), observation),
+      report,
+      classify,
+    );
+  } finally {
+    await pending;
+  }
 };
 export const checked = async (name: string) => {
   if (name !== "Example Express") {

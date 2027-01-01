@@ -89,6 +89,9 @@ const reviewState = (book: Book, key: string) => {
   return book.dismissed.includes(key) ? "Dismissed" : "Pending";
 };
 
+export interface WindowObservation {
+  checkpoint?: { start: number; end: number; resumed: boolean };
+}
 export class Store {
   readonly env: Env;
   readonly tenant: string;
@@ -170,16 +173,25 @@ export class Store {
     return true;
   }
   async reconcile(get: Get, rules: Rules, now = Math.floor(Date.now() / 1000)) {
-    const { result } = await this.reconcileObserved(get, rules, now, false);
+    const { result } = await this.reconcileObserved(get, rules, now, undefined);
     return result;
   }
-  async reconcileObserved(get: Get, rules: Rules, now: number, observe: boolean) {
+  async reconcileObserved(
+    get: Get,
+    rules: Rules,
+    now: number,
+    observe: WindowObservation | undefined,
+  ) {
     const { book, version } = await this.load();
     if (!rules.size) {
       throw new Error("Sender verification required");
     }
-    begin(book.state, now);
+    const resumed = book.state.end !== undefined;
+    const window = begin(book.state, now);
     const frozen = await this.save(book, version);
+    if (observe) {
+      observe.checkpoint = { ...window, resumed };
+    }
     const before = new Map(book.rows.map((p) => [p.id, view(p).status]));
     const prior = observe ? JSON.stringify(book.rows) : undefined;
     const result = await sync(book.rows, book.state, get, rules, now);

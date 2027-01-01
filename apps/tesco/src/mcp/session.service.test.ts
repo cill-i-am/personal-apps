@@ -1,3 +1,4 @@
+import type { Capture } from "@personal-apps/outcomes/http";
 import { describe, expect, it } from "@effect/vitest";
 import { Clock, Effect, Exit, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
@@ -38,7 +39,12 @@ const credentials = (now: number) =>
     userAgent: "Mozilla/5.0 (Tesco test browser)",
   });
 
-const fixture = (failCycle = 0, externalRedirect = false, renewalLifetime = 2_592_000_000) => {
+const fixture = (
+  failCycle = 0,
+  externalRedirect = false,
+  renewalLifetime = 2_592_000_000,
+  capture?: Capture,
+) => {
   let record: TescoSessionRecordValue = {
     needsReauthentication: false,
     session: null,
@@ -115,7 +121,7 @@ const fixture = (failCycle = 0, externalRedirect = false, renewalLifetime = 2_59
       }),
     ),
   );
-  const make = makeTescoSessionService(storage, encryptionSecret).pipe(
+  const make = makeTescoSessionService(storage, encryptionSecret, capture).pipe(
     Effect.provideService(HttpClient.HttpClient, client),
   );
   return {
@@ -143,6 +149,48 @@ const fixture = (failCycle = 0, externalRedirect = false, renewalLifetime = 2_59
 };
 
 describe("durable Tesco session lifecycle", () => {
+  it.effect("keeps alarm recovery intact despite rejected capture and isolates executions", () =>
+    Effect.gen(function* alarmCapture() {
+      const now = Date.now();
+      yield* TestClock.setTime(now);
+      const entries: Parameters<Capture>[0][] = [];
+      const app = fixture(2, false, undefined, async (entry) => {
+        entries.push(entry);
+        await Promise.reject(new Error("synthetic rejection"));
+      });
+      const service = yield* app.make;
+      yield* service.enroll(credentials(now));
+      expect(entries).toEqual([]);
+      yield* TestClock.setTime(app.requiredAlarmAt);
+      yield* service.onAlarm;
+      yield* TestClock.setTime(app.requiredAlarmAt);
+      expect(Exit.isFailure(yield* Effect.exit(service.onAlarm))).toBe(true);
+      expect(app.record.needsReauthentication).toBe(true);
+      expect(app.alarmAt).toBeNull();
+      const restored = yield* app.make;
+      yield* restored.onAlarm;
+      expect(app.rotations).toBe(2);
+      expect(
+        entries.map(({ operation, durationMs, ...fields }) => {
+          expect(operation).toMatch(
+            /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
+          );
+          expect(Number.isSafeInteger(durationMs)).toBe(true);
+          expect(durationMs).toBeGreaterThanOrEqual(0);
+          return fields;
+        }),
+      ).toStrictEqual(
+        ["returned", "failed", "returned"].map((outcome) => ({
+          app: "tesco",
+          hop: "session_alarm",
+          version: 1,
+          attempt: 1,
+          outcome,
+        })),
+      );
+      expect(new Set(entries.map((e) => e.operation)).size).toBe(3);
+    }),
+  );
   it("requires a bounded header-safe browser identity at enrollment", () => {
     const valid = credentials(Date.now());
     expect(Schema.is(TescoSessionCredentials)(valid)).toBe(true);

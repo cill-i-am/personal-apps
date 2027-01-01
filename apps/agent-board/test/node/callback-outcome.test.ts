@@ -1,7 +1,8 @@
+import type { Capture } from "@personal-apps/outcomes/http";
 import { strict as assert } from "node:assert";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { reportCallback } from "../../src/callback-outcome.ts";
+import { reportCallback, reportExpiry } from "../../src/callback-outcome.ts";
 
 await test("a stale callback writes no diagnostic, a late sink failure settles after the delivery", async () => {
   const db = new DatabaseSync(":memory:");
@@ -51,4 +52,30 @@ await test("a stale callback writes no diagnostic, a late sink failure settles a
   } finally {
     db.close();
   }
+});
+
+await test("expiry reports only committed rows without recipient data even on sink rejection", async () => {
+  const seen: Parameters<Capture>[0][] = [];
+  const sink: Capture = async (entry) => {
+    seen.push(entry);
+    await Promise.reject(new Error("offline"));
+  };
+  await reportExpiry(sink, "elapsed", 0, Date.now());
+  await reportExpiry(sink, "elapsed", 2, Date.now());
+  assert.equal(seen.length, 1);
+  const [record] = seen;
+  assert.ok(record?.hop === "expiry");
+  assert.deepEqual(Object.keys(record).toSorted(), [
+    "affected",
+    "app",
+    "durationMs",
+    "hop",
+    "operation",
+    "outcome",
+    "reason",
+    "version",
+  ]);
+  assert.equal(record.affected, 2);
+  assert.equal(record.reason, "elapsed");
+  assert.equal(record.outcome, "Expired");
 });

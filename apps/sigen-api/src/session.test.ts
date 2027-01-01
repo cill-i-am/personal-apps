@@ -1,3 +1,5 @@
+import type { Capture } from "@personal-apps/outcomes/http";
+import { observeSessionAlarm } from "@personal-apps/outcomes/effect";
 import type { ReadOutcome } from "@personal-apps/outcomes/read";
 import { gen, property } from "@anomaly/tear/pbt";
 import { propTest } from "@anomaly/tear/pbt/vitest";
@@ -156,7 +158,7 @@ const readFields = {
   hop: "client_read",
 };
 
-const checkRead = ({ operation, durationMs, ...fields }: ReadOutcome) => {
+const checkRead = ({ operation, durationMs, ...fields }: Parameters<Capture>[0]) => {
   expect(operation).toMatch(
     /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u,
   );
@@ -166,6 +168,55 @@ const checkRead = ({ operation, durationMs, ...fields }: ReadOutcome) => {
 };
 
 describe("durable Sigen session", () => {
+  it("leaves disabled alarms untouched and preserves failure identity on capture rejection", async () => {
+    const problem = new Error("synthetic alarm");
+    const task = Effect.fail(problem);
+    expect(observeSessionAlarm("sigen", undefined)(task)).toBe(task);
+    const outcomes: string[] = [];
+    const observed = observeSessionAlarm("sigen", (entry) => {
+      outcomes.push(entry.outcome);
+      throw new Error("capture failed");
+    })(task);
+    expect(await Effect.runPromise(Effect.flip(observed))).toBe(problem);
+    expect(outcomes).toEqual(["failed"]);
+  });
+  it("records alarm exits before authentication recovery and preserves state on sink failure", async () => {
+    const f = fixture();
+    const entries: Parameters<Capture>[0][] = [];
+    const session = await run(
+      makeSession(
+        f.storage,
+        key,
+        {
+          ...f.client,
+          refresh: () => Effect.fail(failure("AuthenticationRequired")),
+        },
+        [],
+        [],
+        (entry) => {
+          entries.push(entry);
+          throw new Error("synthetic sink failure");
+        },
+      ),
+    );
+    await run(session.enroll(enrollment));
+    expect(entries).toEqual([]);
+    f.expire();
+    await run(session.onAlarm);
+    expect(f.record().session.phase).toBe("reauthentication_required");
+    expect(f.alarm()).toBeNull();
+    await run(session.onAlarm);
+    expect(new Set(entries.map((e) => e.operation)).size).toBe(2);
+    expect(entries.map(checkRead)).toStrictEqual(
+      ["failed", "returned"].map((outcome) => ({
+        app: "sigen",
+        hop: "session_alarm",
+        version: 1,
+        attempt: 1,
+        outcome,
+      })),
+    );
+  });
   it("isolates rejected diagnostics and reports only attempted client reads", async () => {
     const f = fixture();
     const entries: ReadOutcome[] = [];
