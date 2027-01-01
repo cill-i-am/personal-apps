@@ -1,5 +1,5 @@
-import { capture } from "@personal-apps/outcomes/capture";
-import { rpcFailure, instrument } from "@personal-apps/outcomes/http";
+import { capturePreview } from "@personal-apps/outcomes/eu";
+import { markFailure, instrument } from "@personal-apps/outcomes/http";
 import { web } from "./web.ts";
 import { scheduledDemo } from "./sandbox.ts";
 import { z } from "zod";
@@ -18,7 +18,7 @@ import { html } from "./dist/resource.ts";
 const uri = "ui://parcels/tracker.html";
 const fail = (owner: Request | undefined, text: string) => {
   if (owner) {
-    rpcFailure(owner, capture);
+    markFailure(owner);
   }
   return {
     isError: true,
@@ -115,10 +115,18 @@ const serve = async (
     { legacy: "stateless" },
   ).fetch(request);
 };
+type PreviewEnv = Env & { POSTHOG_PROJECT_KEY?: string; OUTCOME_MODE?: string };
+interface Background {
+  waitUntil: (p: Promise<unknown>) => void;
+}
 const worker = {
-  scheduled: async (event: { cron: string }, env: Env) => {
+  scheduled: async (event: { cron: string }, env: PreviewEnv, ctx?: Background) => {
     if (event.cron === "0 */3 * * *") {
-      await scheduledDemo(env, capture);
+      const active = env.OUTCOME_MODE === "synthetic" || env.OUTCOME_MODE === "operational";
+      await scheduledDemo(
+        env,
+        active ? capturePreview("parcel", env.POSTHOG_PROJECT_KEY, ctx) : undefined,
+      );
     }
   },
   fetch: async (request: Request, env: Env) => {
@@ -170,7 +178,7 @@ const worker = {
             clean.headers.delete("Authorization");
             clean.headers.delete("Cookie");
             const response = await serve(
-              capture ? request : undefined,
+              request,
               clean,
               env,
               tenant,
@@ -189,4 +197,23 @@ const worker = {
   },
 };
 
-export default { scheduled: worker.scheduled, fetch: instrument("parcel", worker.fetch, capture) };
+export default {
+  scheduled: worker.scheduled,
+  fetch: async (request: Request, env: PreviewEnv, ctx?: Background) => {
+    if (env.OUTCOME_MODE !== "operational") {
+      return await worker.fetch(request, env);
+    }
+    const probe =
+      request.method === "POST" &&
+      new URL(request.url).pathname === "/mcp" &&
+      !request.headers.has("authorization");
+    const capture = capturePreview(
+      "parcel",
+      env.POSTHOG_PROJECT_KEY,
+      ctx,
+      undefined,
+      probe ? "probe" : false,
+    );
+    return await instrument("parcel", worker.fetch, capture)(request, env);
+  },
+};

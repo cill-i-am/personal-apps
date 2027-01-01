@@ -60,12 +60,12 @@ export type Capture = (
   entry: Entry | DeliveryEntry | ReadOutcome | SessionAlarm | ExpiryEntry,
 ) => undefined | Promise<void>;
 const failures = new WeakSet<object>();
-export const rpcFailure = <T extends object>(target: T, sink: Capture | undefined) => {
-  if (sink) {
-    failures.add(target);
-  }
+export const markFailure = <T extends object>(target: T) => {
+  failures.add(target);
   return target;
 };
+export const rpcFailure = <T extends object>(target: T, sink: Capture | undefined) =>
+  sink ? markFailure(target) : target;
 export const emit = (capture: Capture, entry: Parameters<Capture>[0]) => {
   try {
     const pending = capture(entry);

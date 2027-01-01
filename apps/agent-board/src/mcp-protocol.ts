@@ -1,5 +1,4 @@
-import { capture } from "@personal-apps/outcomes/capture";
-import { rpcFailure } from "@personal-apps/outcomes/http";
+import { markFailure } from "@personal-apps/outcomes/http";
 import type { Rpc } from "./board.ts";
 import { EVENTS_EXTENSION } from "./events.ts";
 
@@ -35,12 +34,11 @@ export const rpcError = (
   status = 200,
   data?: Record<string, unknown>,
 ) =>
-  rpcFailure(
+  markFailure(
     Response.json(
       { jsonrpc: "2.0", id, error: { code, message, ...(data === undefined ? {} : { data }) } },
       { status, headers },
     ),
-    capture,
   );
 export const rpcResult = (id: RpcId, result: unknown, modern = false) => {
   const payload = modern

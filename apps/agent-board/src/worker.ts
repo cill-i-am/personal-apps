@@ -1,4 +1,4 @@
-import { capture } from "@personal-apps/outcomes/capture";
+import { capturePreview } from "@personal-apps/outcomes/eu";
 import { instrument } from "@personal-apps/outcomes/http";
 import type { ExportedHandler } from "@cloudflare/workers-types";
 import { decode, Rpc, toolCatalog } from "./board.ts";
@@ -191,4 +191,22 @@ const worker = {
   },
 } satisfies ExportedHandler<Env>;
 
-export default { fetch: instrument("board", worker.fetch, capture) };
+export default {
+  fetch: async (request: Request, env: Env, ctx?: { waitUntil: (p: Promise<unknown>) => void }) => {
+    if (env.OUTCOME_MODE !== "operational") {
+      return await worker.fetch(request, env);
+    }
+    const probe =
+      request.method === "POST" &&
+      new URL(request.url).pathname === "/mcp" &&
+      !request.headers.has("authorization");
+    const capture = capturePreview(
+      "board",
+      env.POSTHOG_PROJECT_KEY,
+      ctx,
+      undefined,
+      probe ? "probe" : false,
+    );
+    return await instrument("board", worker.fetch, capture)(request, env);
+  },
+};

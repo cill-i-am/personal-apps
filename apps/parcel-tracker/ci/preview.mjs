@@ -7,6 +7,7 @@ import { migrate, name, inspect } from "./schema.mjs";
 
 import { z } from "zod";
 
+const modes = new Set(["off", "synthetic", "operational"]);
 const text = z.string();
 const envelope = z.object({ success: z.boolean(), result: z.unknown() });
 const bindingSchema = z.object({
@@ -69,6 +70,23 @@ export const deploy = async (stage, env, source, request, clock) => {
   } = env;
   assertContext(stage, env);
   verifyBundle(source, env.TESTED_WORKER_SHA256);
+  const outcomeMode = env.OUTCOME_MODE === "" ? "off" : (env.OUTCOME_MODE ?? "off");
+  assert.ok(modes.has(outcomeMode), "Invalid outcome mode");
+  const projectKey = env.POSTHOG_PROJECT_KEY;
+  assert.ok(
+    projectKey === undefined ||
+      projectKey === "" ||
+      /^phc_[a-zA-Z0-9_-]{20,128}$/u.test(projectKey),
+    "Invalid PostHog project key",
+  );
+  assert.ok(
+    outcomeMode === "off" || (projectKey !== undefined && projectKey !== ""),
+    "Armed outcome mode requires a project key",
+  );
+  const projectBindings =
+    projectKey === undefined || projectKey === ""
+      ? []
+      : [{ name: "POSTHOG_PROJECT_KEY", type: "secret_text", text: projectKey }];
   assert.ok(
     typeof token === "string" &&
       token.length > 0 &&
@@ -114,14 +132,51 @@ export const deploy = async (stage, env, source, request, clock) => {
       "Invalid preview schedule",
     );
   };
-  const checkBindings = async (signal) => {
-    const { bindings } = z
-      .object({ bindings: z.array(bindingSchema) })
+  const readBindings = async (signal) => {
+    const {
+      bindings,
+      observability,
+      logpush,
+      tail_consumers: tails,
+    } = z
+      .object({
+        bindings: z.array(bindingSchema),
+        logpush: z.boolean(),
+        tail_consumers: z.array(z.unknown()),
+        observability: z
+          .object({
+            enabled: z.boolean(),
+            logs: z.object({ enabled: z.boolean() }).optional(),
+            traces: z.object({ enabled: z.boolean() }).optional(),
+          })
+          .nullish(),
+      })
       .parse(await api(`${worker}/settings`, "GET", undefined, signal));
+    assert.ok(
+      !logpush &&
+        tails.length === 0 &&
+        observability?.enabled !== true &&
+        observability?.logs?.enabled !== true &&
+        observability?.traces?.enabled !== true,
+      "Invalid preview observability",
+    );
+    return bindings;
+  };
+  const checkBindings = async (signal) => {
+    const bindings = await readBindings(signal);
+    const mode = bindings.find((item) => item.name === "OUTCOME_MODE");
+    assert.ok(
+      !mode || (mode.type === "plain_text" && mode.text !== undefined && modes.has(mode.text)),
+      "Invalid outcome mode binding",
+    );
+    const project = bindings.find((item) => item.name === "POSTHOG_PROJECT_KEY");
+    assert.ok(!project || project.type === "secret_text", "Invalid preview bindings");
     assert.deepEqual(bindings.map((b) => b.name).toSorted(), [
       "AUTH_SECRET",
       "DB",
       "ORIGIN",
+      ...(mode ? ["OUTCOME_MODE"] : []),
+      ...(project ? ["POSTHOG_PROJECT_KEY"] : []),
       "REVISION",
     ]);
     const binding = (key) => bindings.find((b) => b.name === key);
@@ -134,7 +189,11 @@ export const deploy = async (stage, env, source, request, clock) => {
         binding("AUTH_SECRET").type === "secret_text",
       "Invalid preview bindings",
     );
-    return text.regex(/^[a-f0-9]{40}$/u).parse(binding("REVISION").text);
+    return {
+      revision: text.regex(/^[a-f0-9]{40}$/u).parse(binding("REVISION").text),
+      hasProject: project !== undefined,
+      mode: mode?.text,
+    };
   };
   const activeVersion = async (signal) => {
     const { deployments } = z
@@ -147,7 +206,8 @@ export const deploy = async (stage, env, source, request, clock) => {
     assert.ok(versions.length === 1 && only?.percentage === 100, "Unexpected preview deployment");
     return only.version_id;
   };
-  const previousRevision = await checkBindings();
+  const previous = await checkBindings();
+  const expectedProject = previous.hasProject || projectBindings.length > 0;
   await checkSchedule();
   const previousVersion = await activeVersion();
   const info = z.object({ uuid: text, name: text }).parse(await api(database));
@@ -168,6 +228,8 @@ export const deploy = async (stage, env, source, request, clock) => {
     observability: { enabled: false },
     keep_bindings: ["secret_text"],
     bindings: [
+      ...projectBindings,
+      { name: "OUTCOME_MODE", type: "plain_text", text: outcomeMode },
       { name: "DB", type: "d1", id: db },
       { name: "ORIGIN", type: "plain_text", text: origin },
       { name: "REVISION", type: "plain_text", text: sha },
@@ -183,11 +245,20 @@ export const deploy = async (stage, env, source, request, clock) => {
     .object({ deployment_id: versionId })
     .parse(await api(worker, "PUT", form));
   assert.notEqual(uploaded, previousVersion, "Upload did not identify a new version");
-  let lastRevision = previousRevision;
+  let last = previous;
   let lastVersion = previousVersion;
   await waitForReadback(async (signal) => {
-    const revision = await checkBindings(signal);
-    if (revision !== sha && revision !== lastRevision) {
+    const current = await checkBindings(signal);
+    const ready =
+      current.revision === sha &&
+      current.hasProject === expectedProject &&
+      current.mode === outcomeMode;
+    if (
+      !ready &&
+      (current.revision !== last.revision ||
+        current.hasProject !== last.hasProject ||
+        current.mode !== last.mode)
+    ) {
       return { fatal: new Error("Unexpected preview revision") };
     }
     await checkSchedule(signal);
@@ -195,9 +266,9 @@ export const deploy = async (stage, env, source, request, clock) => {
     if (version !== uploaded && version !== lastVersion) {
       return { fatal: new Error("Unexpected preview deployment") };
     }
-    lastRevision = revision;
+    last = current;
     lastVersion = version;
-    return revision === sha && version === uploaded ? "ready" : "stale";
+    return ready && version === uploaded ? "ready" : "stale";
   }, clock);
   const requestResult = await send(`${origin}/mcp`, { method: "POST", redirect: "error" });
   assert.equal(requestResult.status, 401);

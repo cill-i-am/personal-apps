@@ -1,5 +1,5 @@
 import type { CallbackResult, ExpiryReason } from "@personal-apps/outcomes/http";
-import { capture } from "@personal-apps/outcomes/capture";
+import { capturePreview } from "@personal-apps/outcomes/eu";
 import { reportCallback, reportExpiry } from "./callback-outcome.ts";
 import type {
   DurableObjectNamespace,
@@ -64,6 +64,8 @@ export interface Identity {
   protocol?: "modern" | "legacy";
 }
 export interface BoardEnv {
+  POSTHOG_PROJECT_KEY?: string;
+  OUTCOME_MODE?: string;
   BOARD: DurableObjectNamespace<Board>;
   FILES: R2Bucket;
   SINK?: Fetcher;
@@ -228,9 +230,14 @@ export const toolCatalog = (recipientActors: readonly string[]) => [
   },
 ];
 export class Board extends DurableObject<BoardEnv> {
+  private readonly capture: ReturnType<typeof capturePreview>;
   private readonly events: EventLedger;
   constructor(ctx: ConstructorParameters<typeof DurableObject<BoardEnv>>[0], env: BoardEnv) {
     super(ctx, env);
+    this.capture =
+      env.OUTCOME_MODE === "operational"
+        ? capturePreview("board", env.POSTHOG_PROJECT_KEY, ctx)
+        : undefined;
     ctx.storage.sql.exec(`
       CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, sender TEXT NOT NULL, sender_key TEXT NOT NULL, fingerprint TEXT NOT NULL, text TEXT NOT NULL, topic TEXT, reply_to TEXT, kind TEXT NOT NULL, created_at INTEGER NOT NULL, UNIQUE(sender,sender_key));
       CREATE TABLE IF NOT EXISTS recipients (message TEXT NOT NULL, actor TEXT NOT NULL, ack INTEGER, PRIMARY KEY(message,actor));
@@ -575,7 +582,7 @@ export class Board extends DurableObject<BoardEnv> {
     if (decideSubscription(owned?.id, { _tag: "Unsubscribe", id }) !== "Remove") {
       return reject(404, "subscription not found");
     }
-    const started = capture ? Date.now() : 0;
+    const started = this.capture ? Date.now() : 0;
     const expired = this.ctx.storage.transactionSync(() => {
       const changed = this.sql.exec(
         "UPDATE deliveries SET status=? WHERE subscription=? AND status=?",
@@ -619,7 +626,7 @@ export class Board extends DurableObject<BoardEnv> {
     );
   }
   private expiredRows(changed: { readonly rowsWritten: number }) {
-    if (!capture) {
+    if (!this.capture) {
       return 0;
     }
     try {
@@ -632,16 +639,16 @@ export class Board extends DurableObject<BoardEnv> {
     }
   }
   private expiry(reason: ExpiryReason, count: number, started: number) {
-    if (capture) {
+    if (this.capture) {
       try {
-        this.ctx.waitUntil(reportExpiry(capture, reason, count, started));
+        this.ctx.waitUntil(reportExpiry(this.capture, reason, count, started));
       } catch {
         // WARNING: A closed context must not affect a committed transition.
       }
     }
   }
   private async deliver(delivery: DeliveryRow) {
-    const checkStarted = capture ? Date.now() : 0;
+    const checkStarted = this.capture ? Date.now() : 0;
     const pending: Delivery = {
       _tag: "Pending",
       attempt: delivery.attempt,
@@ -678,7 +685,7 @@ export class Board extends DurableObject<BoardEnv> {
         return;
       }
     }
-    const started = capture ? Date.now() : 0;
+    const started = this.capture ? Date.now() : 0;
     let ok = false;
     let dependency: CallbackResult = "signing_failed";
     try {
@@ -706,11 +713,11 @@ export class Board extends DurableObject<BoardEnv> {
       ok ? { _tag: "Accepted" } : { _tag: "Retry", now: Date.now(), sink: Boolean(this.env.SINK) },
     );
     const applied = this.applyDelivery(delivery.id, next);
-    if (capture && next._tag !== "Expired") {
+    if (this.capture && next._tag !== "Expired") {
       try {
         this.ctx.waitUntil(
           reportCallback(
-            capture,
+            this.capture,
             applied.rowsWritten,
             delivery.id,
             next.attempt,
@@ -725,7 +732,7 @@ export class Board extends DurableObject<BoardEnv> {
     }
   }
   override async alarm() {
-    const started = capture ? Date.now() : 0;
+    const started = this.capture ? Date.now() : 0;
     const expired = this.sql.exec(
       `UPDATE deliveries SET status='expired' WHERE status='pending' AND subscription IN (SELECT id FROM subscriptions WHERE expires_at<=?)`,
       Date.now(),

@@ -48,6 +48,18 @@ const config = {
   initialVersion,
   initialRevision: prior,
 };
+const expectedMode = (mode: string) => {
+  if (mode === "project-add") {
+    return "synthetic";
+  }
+  if (mode === "project-replace") {
+    return "operational";
+  }
+  return "off";
+};
+const projectName = "POSTHOG_PROJECT_KEY";
+const projectKey = `phc_${"a".repeat(40)}`;
+const project = { name: projectName, type: "secret_text" };
 const env = {
   GITHUB_REPOSITORY: "cill-i-am/personal-apps",
   GITHUB_REF: "refs/heads/main",
@@ -136,6 +148,12 @@ const changeBinding = (item: (typeof initialBindings)[number], mode: string) => 
   return item;
 };
 const configuredBindings = (base: typeof initialBindings, mode: string) => {
+  if (mode === "project-type") {
+    return [...base, plaintext(projectName, "fixture")];
+  }
+  if (["project-replace", "project-keep", "project-loss"].includes(mode)) {
+    return [...base, project, plaintext("OUTCOME_MODE", "operational")];
+  }
   if (mode === "existing" || mode === "untrusted") {
     return [...base, { name: "BOARD_ACTORS", type: "secret_text" }];
   }
@@ -214,7 +232,15 @@ const fixture = (mode = "ok") => {
     const parsed = Schema.decodeUnknownSync(Metadata)(raw);
     assert.equal(parsed.main_module, "hosted.mjs");
     assert.deepEqual(parsed.exports, boardExports);
+    assert.deepEqual(
+      parsed.bindings.filter((item) => item.name === "OUTCOME_MODE"),
+      [{ name: "OUTCOME_MODE", type: "plain_text", text: expectedMode(mode) }],
+    );
     assert.deepEqual(parsed.keep_bindings, ["secret_text"]);
+    assert.deepEqual(
+      parsed.bindings.filter((item) => item.name === projectName),
+      ["project-add", "project-replace"].includes(mode) ? [{ ...project, text: projectKey }] : [],
+    );
     assert.ok(
       raw !== null && typeof raw === "object" && !("migrations" in raw) && !("routes" in raw),
     );
@@ -247,7 +273,11 @@ const fixture = (mode = "ok") => {
     assert.deepEqual(new Uint8Array(await file.arrayBuffer()), source);
     bindings = [
       ...base.filter((item) => item.name !== "REVISION"),
+      ...(["project-add", "project-replace", "project-keep", "project-extra"].includes(mode)
+        ? [project]
+        : []),
       plaintext("REVISION", sha),
+      plaintext("OUTCOME_MODE", mode === "mode-drift" ? "synthetic" : expectedMode(mode)),
       { name: "BOARD_ACTORS", type: "secret_text" },
     ];
     if (mode === "post-drift") {
@@ -413,6 +443,9 @@ await Promise.all(
 await Promise.all(
   [
     { AGENT_BOARD_PREVIEW_ENABLED: "false" },
+    { OUTCOME_MODE: "unknown" },
+    { OUTCOME_MODE: "operational" },
+    { OUTCOME_MODE: "synthetic", POSTHOG_PROJECT_KEY: "" },
     { GITHUB_REPOSITORY: "fork/project" },
     { GITHUB_REF: "refs/heads/topic" },
     { GITHUB_EVENT_NAME: "pull_request" },
@@ -539,3 +572,46 @@ await test("Board Alchemy scope is isolated preview only", async () => {
     await Promise.resolve();
   });
 });
+
+await Promise.all(
+  [
+    "project-add",
+    "project-replace",
+    "project-keep",
+    "project-loss",
+    "project-extra",
+    "project-type",
+    "project-invalid",
+    "mode-drift",
+  ].map(async (mode) => {
+    await test(`Board secret transition: ${mode}`, async (t) => {
+      const fake = fixture(mode);
+      fake.server.listen({ onUnhandledFrame: "error" });
+      t.after(() => {
+        fake.server.close();
+      });
+      const configured = ["project-add", "project-replace"].includes(mode) ? projectKey : "";
+      const key = mode === "project-invalid" ? "phx_invalid" : configured;
+      const run = deploy(
+        "preview",
+        { ...env, OUTCOME_MODE: expectedMode(mode), POSTHOG_PROJECT_KEY: key },
+        source,
+      );
+      if (mode === "project-invalid" || mode === "project-type") {
+        await assert.rejects(
+          run,
+          mode === "project-invalid" ? /Invalid PostHog project key/u : /secret binding types/u,
+        );
+        assert.deepEqual(fake.writes, []);
+        return;
+      }
+      if (mode === "project-loss" || mode === "project-extra" || mode === "mode-drift") {
+        await assert.rejects(run, /Unexpected Board revision/u);
+      } else {
+        await run;
+        assert.ok(fake.calls.includes(`POST ${origin}/mcp`));
+      }
+      assert.deepEqual(fake.writes, [uploadTarget]);
+    });
+  }),
+);

@@ -5,6 +5,18 @@ import { DatabaseSync } from "node:sqlite";
 import { deploy, withPreviewStage, verifyBundle } from "./preview.mjs";
 import { inspect, name, versions } from "./schema.mjs";
 
+const expectedMode = (mode) => {
+  if (mode === "project-add") {
+    return "synthetic";
+  }
+  if (mode === "project-replace") {
+    return "operational";
+  }
+  return "off";
+};
+const projectName = "POSTHOG_PROJECT_KEY";
+const projectKey = `phc_${"a".repeat(40)}`;
+const project = { name: projectName, type: "secret_text" };
 const env = {
   CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
   CLOUDFLARE_API_TOKEN: "fixture",
@@ -43,6 +55,19 @@ const mock = (mode) => {
       duplicate: [...schedules, ...schedules],
     }[mode] ?? schedules;
 
+  const observability = () => {
+    if (mode === "exact") {
+      return { enabled: false };
+    }
+    return mode === "monitoring" || (mode === "monitoring-after" && writes.length)
+      ? { enabled: true }
+      : undefined;
+  };
+  const telemetry = () => ({
+    logpush: mode === "logpush",
+    tail_consumers: mode === "tail" ? [{}] : [],
+    observability: observability(),
+  });
   const settings = () => {
     settingsReads += 1;
     if (writes.length && mode === "forbidden") {
@@ -55,8 +80,23 @@ const mock = (mode) => {
     if (mode === "regression" && settingsReads === 3) {
       revision = "a".repeat(40);
     }
+    const hasProject =
+      writes.length > 0
+        ? ["project-add", "project-replace", "project-keep", "project-extra"].includes(mode)
+        : ["project-keep", "project-replace", "project-loss"].includes(mode);
+    const currentMode = mode === "mode-drift" ? "synthetic" : expectedMode(mode);
+    const uploaded = revision === env.GITHUB_SHA;
+    const modeBinding = {
+      name: "OUTCOME_MODE",
+      type: "plain_text",
+      text: uploaded ? currentMode : "operational",
+    };
     return respond({
+      ...telemetry(),
       bindings: [
+        ...(uploaded || hasProject ? [modeBinding] : []),
+        ...(hasProject ? [project] : []),
+        ...(mode === "project-type" ? [{ name: projectName, type: "plain_text" }] : []),
         {
           name: "DB",
           type: "d1",
@@ -140,10 +180,21 @@ const mock = (mode) => {
     const metadata = z
       .object({
         keep_bindings: z.array(z.string()),
-        bindings: z.array(z.object({ name: z.string(), text: z.string().optional() })),
+        bindings: z.array(
+          z.object({ name: z.string(), type: z.string(), text: z.string().optional() }),
+        ),
       })
       .parse(JSON.parse(await part.text()));
+    assert.deepEqual(
+      metadata.bindings.filter((item) => item.name === "OUTCOME_MODE"),
+      [{ name: "OUTCOME_MODE", type: "plain_text", text: expectedMode(mode) }],
+    );
     assert.deepEqual(metadata.keep_bindings, ["secret_text"]);
+    assert.deepEqual(
+      metadata.bindings.filter((item) => item.name === projectName),
+      ["project-add", "project-replace"].includes(mode) ? [{ ...project, text: projectKey }] : [],
+    );
+    assert.ok(!metadata.bindings.some((item) => item.name === "AUTH_SECRET"));
     assert.equal(metadata.bindings.find((b) => b.name === "REVISION").text, env.GITHUB_SHA);
     const script = init.body.get("worker.js");
     assert.ok(script instanceof Blob);
@@ -176,6 +227,9 @@ const scheduleRead = `GET ${worker}/schedules`;
 await Promise.all(
   Array.from(
     [
+      ["monitoring", /Invalid preview observability/u, `GET ${worker}/settings`],
+      ["logpush", /Invalid preview observability/u, `GET ${worker}/settings`],
+      ["tail", /Invalid preview observability/u, `GET ${worker}/settings`],
       ["wrong", /Invalid preview bindings/u, `GET ${worker}/settings`],
       ["empty", /Invalid preview schedule/u, scheduleRead],
       ["cron", /Invalid preview schedule/u, scheduleRead],
@@ -288,6 +342,7 @@ await Promise.all(
       ["oldVersion", /timed out/u, 5],
       ["foreign", /Unexpected preview revision/u, 0],
       ["changed", /Invalid preview bindings/u, 0],
+      ["monitoring-after", /Invalid preview observability/u, 0],
       ["failed", /503/u, 0],
       ["forbidden", /403/u, 0],
       ["regression", /Unexpected preview revision/u, 1],
@@ -317,3 +372,56 @@ await Promise.all(
     },
   ),
 );
+
+await Promise.all(
+  [
+    "project-add",
+    "project-replace",
+    "project-keep",
+    "project-loss",
+    "project-extra",
+    "project-type",
+    "project-invalid",
+    "mode-drift",
+  ].map(async (mode) => {
+    await test(`Parcel secret transition: ${mode}`, async () => {
+      const { request, writes, calls } = mock(mode);
+      const configured = ["project-add", "project-replace"].includes(mode) ? projectKey : "";
+      const key = mode === "project-invalid" ? "phx_invalid" : configured;
+      const run = deploy(
+        "preview",
+        { ...env, OUTCOME_MODE: expectedMode(mode), POSTHOG_PROJECT_KEY: key },
+        source,
+        request,
+      );
+      if (mode === "project-invalid" || mode === "project-type") {
+        await assert.rejects(
+          run,
+          mode === "project-invalid" ? /Invalid PostHog project key/u : /Invalid preview bindings/u,
+        );
+        assert.deepEqual(writes, []);
+        return;
+      }
+      if (mode === "project-loss" || mode === "project-extra" || mode === "mode-drift") {
+        await assert.rejects(run, /Unexpected preview revision/u);
+      } else {
+        await run;
+        assert.ok(calls.includes(`POST ${mcp}`));
+      }
+      assert.deepEqual(writes, [worker]);
+    });
+  }),
+);
+
+await test("reject malformed mode and arming without CI key before preflight", async () => {
+  const { request, calls } = mock("exact");
+  await Promise.all(
+    ["unknown", "operational", "synthetic"].map(async (mode) => {
+      await assert.rejects(
+        deploy("preview", { ...env, OUTCOME_MODE: mode }, source, request),
+        /outcome mode/u,
+      );
+    }),
+  );
+  assert.deepEqual(calls, []);
+});

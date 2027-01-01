@@ -7,6 +7,7 @@ import { waitForReadback } from "@personal-apps/release-readback";
 import type { Clock } from "@personal-apps/release-readback";
 import { actorRegistry } from "../src/actors.ts";
 
+const modes = new Set(["off", "synthetic", "operational"]);
 const text = Schema.String;
 const id = /^[a-f0-9]{32}$/u;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/u;
@@ -186,6 +187,14 @@ const bindingFingerprint = (
       .map(tuple)
       .toSorted((a, b) => String(a[0]).localeCompare(String(b[0]))),
   );
+const readMode = (bindings: readonly (typeof Binding.Type)[]) => {
+  const mode = bindings.find((item) => item.name === "OUTCOME_MODE");
+  assert.ok(
+    !mode || (mode.type === "plain_text" && mode.text !== undefined && modes.has(mode.text)),
+    "Invalid outcome mode binding",
+  );
+  return mode;
+};
 const verifyRuntime = (settings: typeof Settings.Type, config: typeof Config.Type) => {
   const { bindings } = settings;
   const known = new Set([
@@ -206,10 +215,19 @@ const verifyRuntime = (settings: typeof Settings.Type, config: typeof Config.Typ
         Object.keys(settings.observability).every((key) => key === "enabled")),
     "Unexpected Board settings field",
   );
+  const mode = readMode(bindings);
+  const project = bindings.find((item) => item.name === "POSTHOG_PROJECT_KEY");
   const hasRegistry = bindings.some((item) => item.name === "BOARD_ACTORS");
   assert.ok(
     JSON.stringify(bindings.map((item) => item.name).toSorted()) ===
-      JSON.stringify(hasRegistry ? [...requiredNames, "BOARD_ACTORS"].toSorted() : requiredNames),
+      JSON.stringify(
+        [
+          ...requiredNames,
+          ...(hasRegistry ? ["BOARD_ACTORS"] : []),
+          ...(mode ? ["OUTCOME_MODE"] : []),
+          ...(project ? ["POSTHOG_PROJECT_KEY"] : []),
+        ].toSorted(),
+      ),
     "Unexpected Board binding set",
   );
   assert.ok(
@@ -238,11 +256,12 @@ const verifyRuntime = (settings: typeof Settings.Type, config: typeof Config.Typ
       const item = binding(bindings, key);
       return item.type === "plain_text" && item.text !== undefined;
     }) &&
+      (!project || project.type === "secret_text") &&
       authSecrets.every((key) => binding(bindings, key).type === "secret_text") &&
       (!hasRegistry || binding(bindings, "BOARD_ACTORS").type === "secret_text"),
     "Unexpected Board text or secret binding types",
   );
-  return hasRegistry;
+  return { hasRegistry, hasProject: project !== undefined, mode: mode?.text };
 };
 const verifySettings = (
   settings: typeof Settings.Type,
@@ -251,7 +270,7 @@ const verifySettings = (
   account: string,
 ) => {
   const { bindings } = settings;
-  const hasRegistry = verifyRuntime(settings, config);
+  const flags = verifyRuntime(settings, config);
   const db = binding(bindings, "AUTH_DB");
   const board = binding(bindings, "BOARD");
   const files = binding(bindings, "FILES");
@@ -301,7 +320,7 @@ const verifySettings = (
     currentRevision !== undefined && revision.test(currentRevision),
     "Unknown Board revision",
   );
-  return { hasRegistry, currentRevision };
+  return { ...flags, currentRevision };
 };
 const queryRows = <S extends Schema.Constraint>(schema: S, result: unknown) => {
   const rows = checked(
@@ -314,6 +333,26 @@ const queryRows = <S extends Schema.Constraint>(schema: S, result: unknown) => {
   return checked(Schema.Array(schema), first.results, "Invalid Board metadata rows");
 };
 
+const outcomeConfig = (env: NodeJS.ProcessEnv) => {
+  const outcomeMode = env.OUTCOME_MODE === "" ? "off" : (env.OUTCOME_MODE ?? "off");
+  assert.ok(modes.has(outcomeMode), "Invalid outcome mode");
+  const projectKey = env.POSTHOG_PROJECT_KEY;
+  assert.ok(
+    projectKey === undefined ||
+      projectKey === "" ||
+      /^phc_[a-zA-Z0-9_-]{20,128}$/u.test(projectKey),
+    "Invalid PostHog project key",
+  );
+  assert.ok(
+    outcomeMode === "off" || (projectKey !== undefined && projectKey !== ""),
+    "Armed outcome mode requires a project key",
+  );
+  const projectBindings =
+    projectKey === undefined || projectKey === ""
+      ? []
+      : [{ name: "POSTHOG_PROJECT_KEY", type: "secret_text", text: projectKey }];
+  return { outcomeMode, projectBindings };
+};
 export const deploy = async (
   stage: string,
   env: NodeJS.ProcessEnv,
@@ -323,6 +362,7 @@ export const deploy = async (
 ) => {
   const sha = assertContext(stage, env);
   verifyBundle(source, env.TESTED_WORKER_SHA256);
+  const { outcomeMode, projectBindings } = outcomeConfig(env);
   const { config, registry } = privateConfig(env);
   const account = env.CLOUDFLARE_ACCOUNT_ID;
   const token = env.CLOUDFLARE_API_TOKEN;
@@ -529,6 +569,8 @@ export const deploy = async (
     tags: before.settings.tags,
     keep_bindings: ["secret_text"],
     bindings: [
+      ...projectBindings,
+      { name: "OUTCOME_MODE", type: "plain_text", text: outcomeMode },
       ...preservedText,
       ...["AUTH_DB", "BOARD", "FILES"].map((name) => ({
         name,
@@ -556,30 +598,45 @@ export const deploy = async (
       uploaded !== versionKey(before.versionId),
     "Board upload did not acknowledge a fresh version",
   );
-  const preserved = bindingFingerprint(before.settings.bindings, ["BOARD_ACTORS", "REVISION"]);
+  const expectProject = before.hasProject || projectBindings.length > 0;
+  const mutable = ["BOARD_ACTORS", "REVISION", "POSTHOG_PROJECT_KEY", "OUTCOME_MODE"];
+  const preserved = bindingFingerprint(before.settings.bindings, mutable);
   let settingsReady = false;
   let versionReady = false;
   const acceptedRevision = (
-    state: { currentRevision: string; hasRegistry: boolean },
+    state: {
+      currentRevision: string;
+      hasRegistry: boolean;
+      hasProject: boolean;
+      mode: string | undefined;
+    },
     ready: boolean,
   ) => {
     assert.ok(
       ready
-        ? state.currentRevision === sha && state.hasRegistry
+        ? state.currentRevision === sha &&
+            state.hasRegistry &&
+            state.hasProject === expectProject &&
+            state.mode === outcomeMode
         : state.currentRevision === before.currentRevision &&
-            state.hasRegistry === before.hasRegistry,
+            state.hasRegistry === before.hasRegistry &&
+            state.hasProject === before.hasProject &&
+            state.mode === before.mode,
       "Unexpected Board revision or registry",
     );
   };
   await waitForReadback(async (signal) => {
     const after = await snapshot(signal);
     assert.ok(
-      bindingFingerprint(after.settings.bindings, ["BOARD_ACTORS", "REVISION"]) === preserved &&
-        bindingFingerprint(after.version.resources.bindings, ["BOARD_ACTORS", "REVISION"]) ===
-          preserved,
+      bindingFingerprint(after.settings.bindings, mutable) === preserved &&
+        bindingFingerprint(after.version.resources.bindings, mutable) === preserved,
       "Board post-upload identity drift",
     );
-    const newSettings = after.currentRevision === sha && after.hasRegistry;
+    const newSettings =
+      after.currentRevision === sha &&
+      after.hasRegistry &&
+      after.hasProject === expectProject &&
+      after.mode === outcomeMode;
     const key = versionKey(after.versionId);
     const newVersion = key === uploaded;
     assert.ok(

@@ -86,3 +86,13 @@ it("keeps RPC failures and unknown POST outcomes even when HTTP succeeds and the
   expect(retain("served", 1000, "1")).toBe(true);
   expect(retain("rpc_failed", 0, "1")).toBe(true);
 });
+
+it("retained outcomes overstate failures and slow GETs without independent denominators", () => {
+  const sample = Array.from("0123456789abcdef", (id) => retain("served", 5, id));
+  const retained = sample.filter(Boolean).length;
+  expect(retained).toBe(1);
+  expect(retain("served", 1000, "f")).toBe(true);
+  expect(retain("failed", 5, "f")).toBe(true);
+  expect(1 / (retained + 2)).toBeGreaterThan(1 / (sample.length + 2));
+  expect(retain("unclassified", 1, "f")).toBe(true);
+});
